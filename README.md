@@ -2,13 +2,14 @@
 
 An Orca sidebar panel for the working information of one machine. Windows only for now.
 
-It has five sections:
+It has six sections:
 
 - **Máy** (machine): CPU load with a chart of 59 seconds, memory, disk activity and free space, and one line of advice about starting more agents.
 - **Phiên làm việc** (sessions): what needs you first, then what went wrong, what looks risky, and what is being worked on.
 - **Hàng chờ máy** (host queue): every command started through `ak host gate`, running or waiting.
 - **Hiệu suất 24 giờ qua** (performance): accepted tasks, time, questions to you, and tokens.
 - **Model Claude 24 giờ qua**: the share of each Claude model.
+- **Vai worker** (worker roles): which agent and model write code, review and scout, and a way to pick another one.
 
 Every limit behind a label, a colour or a warning is in `src/thresholds.mjs`.
 
@@ -60,6 +61,20 @@ A task is a plan with an acceptance check in `plans/gate-outcomes.jsonl` of any 
 
 The share is by output tokens in the last 24 hours, from the session logs in `~/.claude/projects`. It covers every Claude Code session on this machine, inside Orca or not. Other agents, such as Codex, OMP and Antigravity, are not counted. The first scan reads all logs of the last day and can take 10 seconds or more; after that, every 5 minutes, only new lines are read.
 
+## Worker roles
+
+The harness keeps one role config, `~/.agents/orca-workers.json`, with three roles: `fix` writes code, `grade` reviews, `general` scouts. The section shows the agent and model of each role with its fallbacks.
+
+"Đổi" lists the agents that Orca has installed and the models that Orca offers for each (`orca agent models`). Pick one, read the line that says what the role will be after saving, and press "Lưu".
+
+- Every change goes through `worker-config.cjs` of the harness, which checks the whole file. The preview runs on a copy. The plugin never writes the config itself.
+- A config that changed elsewhere since the preview is not overwritten; the panel asks you to look again.
+- A change counts for the next worker. Workers that already run keep their model.
+- A model that the config did not list gets a tier (1 light, 2 medium, 3 strong). The first worker of each session tries the model before it takes work; the panel starts no worker.
+- The picked model becomes the only model of its agent in that role. Before, the harness chose among several by the tier of the task.
+- When the agent of a role changes, the old one becomes its last fallback.
+- The fallback order, the effort range and a new role config are still set with `/man:worker-setup` in a chat.
+
 ## Host queue
 
 `ak host gate` keeps no record of its queue, so the panel reads the process table every 3 seconds. A gate whose command has started is running; a gate without one is waiting. The reason for a wait comes from the snapshot of `ak host watch`.
@@ -82,7 +97,7 @@ Limits:
 orca plugin install anhdt19942020/orca-control-room
 ```
 
-Orca lists the access and prints the command that approves it. The plugin runs as a trusted worker because these sources need full access to the machine. It reads the process list, the Orca sessions and the Claude session logs. The permission to change workspaces is used only to open the session that you click. It makes no network connections, and answers or stops no agent. It stores only run times, under a hash of the project and command, and which sections are collapsed; prompts and logs are never written anywhere.
+Orca lists the access and prints the command that approves it. The plugin runs as a trusted worker because these sources need full access to the machine. It reads the process list, the Orca sessions and the Claude session logs, and changes the worker role config only when you press "Lưu". The permission to change workspaces is used only to open the session that you click. It makes no network connections, and answers or stops no agent. It stores only run times, under a hash of the project and command, and which sections are collapsed; prompts and logs are never written anywhere.
 
 ## Add a section
 

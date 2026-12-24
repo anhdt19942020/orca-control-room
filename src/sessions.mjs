@@ -16,7 +16,7 @@ const ORDER = ['needs-you', 'failed', 'warning', 'review', 'working', 'interrupt
 const NEEDS_YOU = new Set(['blocked', 'waiting'])
 const CUT_SHORT = new Set(['cancellation', 'interruption', 'superseded'])
 
-function orcaProgram() {
+export function orcaProgram() {
   const beside = path.join(path.dirname(process.execPath), 'resources', 'bin', 'orca.exe')
   return existsSync(beside) ? beside : 'orca'
 }

@@ -5,11 +5,14 @@ import { escapeHtml, setHtml } from './html.js'
 import { machineHtml } from './machine-section.js'
 import { modelsErrorHtml, modelsHtml, modelsSummary } from './models-section.js'
 import { performanceHtml, performanceSummary } from './performance-section.js'
+import { createRolesEditor, rolesStatusHtml, rolesSummary } from './roles-section.js'
 import { activeFilter, filterItems, renderKeyed, renderRows, visibleRows } from './session-rows.js'
 import { sessionsErrorHtml, sessionsNoteHtml, sessionsSummary } from './sessions-section.js'
 
 const REFRESH_MS = 1000
 const REQUEST_TIMEOUT_MS = 10000
+// Saving runs the harness command line more than once.
+const ROLES_TIMEOUT_MS = 30000
 const FOLDS_KEY = 'panel.sections'
 
 const byId = (id) => document.getElementById(id)
@@ -19,6 +22,21 @@ let latest = null
 let light = false
 let filter = null
 let openError = null
+
+// Orca can put the name of the plugin and of the request in front of what the worker said.
+async function askWorker(name, input) {
+  try {
+    return await window.orca.plugin.request(name, input, { timeoutMs: ROLES_TIMEOUT_MS })
+  } catch (error) {
+    throw new Error(error.message.replace(/^.* answered \S+ with \w+: /, ''))
+  }
+}
+
+const rolesEditor = createRolesEditor({
+  container: byId('roles-list'),
+  request: askWorker,
+  onSaved: () => read()
+})
 
 // The theme gives any CSS colour, so its brightness is read back from a one-pixel canvas.
 function readTheme() {
@@ -55,7 +73,16 @@ function renderPerformance(performance) {
   setHtml(byId('performance-list'), performanceHtml(performance))
 }
 
-function render({ cpu, machine, queue, performance, models }) {
+function renderRoles(roles) {
+  byId('roles-section').hidden = !roles
+  if (!roles) return
+  setHtml(byId('roles-summary'), rolesSummary(roles))
+  setHtml(byId('roles-status'), rolesStatusHtml(roles))
+  byId('roles-list').hidden = !roles.ready || roles.missing || roles.rows.length === 0
+  rolesEditor.update(roles.rows)
+}
+
+function render({ cpu, machine, queue, performance, models, roles }) {
   setHtml(byId('cpu-head'), cpuHeadHtml(cpu, queue.counts))
   setHtml(byId('machine'), machineHtml(machine))
   renderSessions()
@@ -66,6 +93,7 @@ function render({ cpu, machine, queue, performance, models }) {
   setHtml(byId('models-summary'), modelsSummary(models))
   setHtml(byId('models-error'), modelsErrorHtml(models))
   setHtml(byId('models-list'), modelsHtml(models))
+  renderRoles(roles)
 }
 
 // `run` starts before anything is awaited: Orca opens a link only while the click that asked for it lasts.
@@ -102,7 +130,7 @@ new ResizeObserver(() => {
 
 // A storage that fails only means that the sections start as the page has them.
 async function keepFolds() {
-  const folds = [byId('performance'), byId('models')]
+  const folds = [byId('performance'), byId('models'), byId('roles')]
   try {
     const answer = await window.orca.storage.get(FOLDS_KEY)
     const saved = answer?.value ?? answer
@@ -122,7 +150,7 @@ async function keepFolds() {
   folds.forEach((fold) => fold.addEventListener('toggle', save))
 }
 
-async function refresh() {
+async function read() {
   try {
     latest = await window.orca.plugin.request('room.read', {}, { timeoutMs: REQUEST_TIMEOUT_MS })
     render(latest)
@@ -130,6 +158,10 @@ async function refresh() {
   } catch (error) {
     setHtml(byId('cpu-head'), `<p class="error" role="alert">Không đọc được dữ liệu: ${escapeHtml(error.message)}</p>`)
   }
+}
+
+async function refresh() {
+  await read()
   setTimeout(refresh, REFRESH_MS)
 }
 

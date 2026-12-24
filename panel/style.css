@@ -150,3 +150,25 @@ details[open] .when-closed, details:not([open]) .when-open { display: none; }
 .note { padding: 8px 0; color: var(--muted); }
 .error { padding: 6px 0; color: var(--bad); overflow-wrap: anywhere; }
 .error:empty { display: none; }
+
+#roles-summary { overflow-wrap: anywhere; text-align: right; white-space: normal; }
+.roles { color-scheme: dark; overflow-wrap: anywhere; }
+body.light .roles { color-scheme: light; }
+.role { padding: 6px 0; font-size: 11px; }
+.role-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; }
+.role-change, .role-buttons button { flex: none; color: var(--test); font-size: 11px; font-weight: 600; }
+.role-editor { display: grid; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.role-editor[hidden], .role-saved:empty { display: none; }
+.roles fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.roles legend { padding: 0 0 2px; font-weight: 600; }
+.choice { display: flex; align-items: baseline; gap: 6px; padding: 2px; cursor: pointer; }
+.choice input { flex: none; margin: 0; accent-color: var(--test); transform: translateY(1px); }
+.choice span { min-width: 0; }
+.roles small { font-size: 11px; }
+.roles input[type='search'], .roles input[type='number'] { margin: 4px 0 2px; padding: 3px 6px; border: 1px solid var(--muted); border-radius: 4px; background: var(--bg); color: var(--fg); font: inherit; }
+.roles input[type='search'] { width: 100%; }
+.roles input[type='number'] { width: 80px; }
+.tiers { display: flex; flex-wrap: wrap; column-gap: 10px; }
+.role-buttons { display: flex; gap: 14px; }
+.role-buttons button[aria-disabled='true'] { color: var(--muted); cursor: default; }
+.roles input, .roles button { scroll-margin-top: 36px; }

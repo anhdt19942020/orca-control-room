@@ -13,11 +13,14 @@ import { createQueueTracker } from './queue-tracker.mjs'
 import { repeat } from './repeat.mjs'
 import { safely } from './safely.mjs'
 import { isShown, openTarget, readWorktrees, sessionsFrom } from './sessions.mjs'
+import { createWorkerRoles } from './worker-roles.mjs'
 
 const CPU_EVERY_MS = 1000
 const QUEUE_EVERY_MS = 3000
 const SESSIONS_EVERY_MS = 5000
 const ACCEPTANCE_EVERY_MS = 15000
+// The role config also changes outside the panel, from a chat.
+const ROLES_EVERY_MS = 30000
 const CHART_KEPT_MS = 70000
 // Older readings must not support a claim about what a session does now.
 const FRESH_MS = 60000
@@ -142,6 +145,11 @@ function startPerformance({ worktrees, usage }) {
   }
 }
 
+function startRoles() {
+  const roles = createWorkerRoles()
+  return { ...roles, stop: repeat(roles.refresh, ROLES_EVERY_MS) }
+}
+
 // Orca gives plugins no way to select one chat of a workspace; for a chat its workspace is shown.
 async function openSession(orca, worktrees, id) {
   const target = openTarget(worktrees, id)
@@ -160,7 +168,8 @@ export default async function activate(orca) {
   const logs = startClaudeLogs()
   const sessions = startSessions(logs)
   const performance = startPerformance({ worktrees: sessions.worktrees, usage: logs.usage })
-  running = [cpu, host, sessions, performance, logs]
+  const roles = startRoles()
+  running = [cpu, host, sessions, performance, logs, roles]
   orca.panels.handle('room.read', () => {
     const { ready, error, models } = logs.usage()
     return {
@@ -169,9 +178,14 @@ export default async function activate(orca) {
       sessions: safely(sessions.view, { rows: [] }),
       queue: host.queueView(),
       performance: safely(performance.view, {}),
-      models: { ready, error, models }
+      models: { ready, error, models },
+      roles: roles.view()
     }
   })
+  orca.panels.handle('roles.agents', () => roles.agents())
+  orca.panels.handle('roles.models', (input) => roles.models(input ?? {}))
+  orca.panels.handle('roles.preview', (input) => roles.preview(input ?? {}))
+  orca.panels.handle('roles.save', (input) => roles.save(input ?? {}))
   orca.panels.handle('session.open', ({ id }) => openSession(orca, sessions.worktrees(), id))
   // The hidden item keeps this worker running while the sidebar is closed, so run times are still learned.
   await orca.host.call('statusBar.update', { id: 'keep-alive', visible: false }).catch(() => null)

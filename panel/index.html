@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <title>Control Room</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <section aria-label="CPU">
+        <div id="cpu-head"></div>
+        <canvas id="cpu-chart" role="img" aria-label="Biểu đồ CPU trong 59 giây gần nhất"></canvas>
+      </section>
+      <section class="queue" aria-labelledby="queue-title">
+        <header>
+          <h2 id="queue-title">Hàng chờ máy</h2>
+          <span id="queue-summary"></span>
+        </header>
+        <p id="queue-error" class="error" role="alert"></p>
+        <div id="queue-list"></div>
+      </section>
+    </main>
+    <script type="module" src="panel.js"></script>
+  </body>
+</html>

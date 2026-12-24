@@ -1,0 +1,39 @@
+{
+  "manifestVersion": 2,
+  "id": "control-room",
+  "name": "Control Room",
+  "version": "1.0.0",
+  "description": "Working information in the Orca sidebar: CPU load, and every command waiting in or running through ak host gate, with its progress.",
+  "license": "MIT",
+  "repository": "https://github.com/anhdt19942020/orca-control-room",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "control-room",
+        "title": "Control Room",
+        "icon": "gauge",
+        "entry": "panel/index.html"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "keep-alive",
+        "text": "Control Room",
+        "icon": "gauge",
+        "tone": "neutral",
+        "tooltip": "Control Room is measuring command run times"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    }
+  ]
+}

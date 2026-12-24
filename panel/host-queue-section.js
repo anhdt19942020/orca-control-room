@@ -1,12 +1,4 @@
-import { escapeHtml } from './html.js'
-
-export function durationText(ms) {
-  const seconds = Math.floor(ms / 1000)
-  if (seconds < 60) return `${seconds} giây`
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes} phút`
-  return `${Math.floor(minutes / 60)} giờ ${String(minutes % 60).padStart(2, '0')} phút`
-}
+import { durationText, escapeHtml } from './html.js'
 
 function progressHtml(job) {
   if (job.percent === undefined) return ''

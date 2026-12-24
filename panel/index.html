@@ -7,17 +7,40 @@
   </head>
   <body>
     <main>
-      <section aria-label="CPU">
+      <section aria-label="Máy">
         <div id="cpu-head"></div>
-        <canvas id="cpu-chart" role="img" aria-label="Biểu đồ CPU trong 59 giây gần nhất"></canvas>
+        <div id="cpu-chart" role="img" aria-label="Biểu đồ CPU trong 59 giây gần nhất">
+          <canvas></canvas>
+          <i class="dot" hidden></i>
+          <span class="top">100%</span>
+          <span class="middle">50%</span>
+          <span class="span">last 59s</span>
+        </div>
+        <div id="machine"></div>
       </section>
-      <section class="queue" aria-labelledby="queue-title">
+      <section aria-labelledby="sessions-title">
+        <header>
+          <h2 id="sessions-title">Phiên làm việc</h2>
+          <span id="sessions-summary"></span>
+        </header>
+        <p id="sessions-error" class="error" role="alert"></p>
+        <div id="sessions-list" class="sessions"></div>
+      </section>
+      <section aria-labelledby="queue-title">
         <header>
           <h2 id="queue-title">Hàng chờ máy</h2>
           <span id="queue-summary"></span>
         </header>
         <p id="queue-error" class="error" role="alert"></p>
-        <div id="queue-list"></div>
+        <div id="queue-list" class="queue"></div>
+      </section>
+      <section aria-labelledby="models-title">
+        <header>
+          <h2 id="models-title">Model Claude 24 giờ qua</h2>
+          <span>theo lượng chữ viết ra</span>
+        </header>
+        <p id="models-error" class="error" role="alert"></p>
+        <div id="models-list" class="models"></div>
       </section>
     </main>
     <script type="module" src="panel.js"></script>

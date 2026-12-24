@@ -2,13 +2,13 @@
 // The gate records its queue nowhere, so its child process is the signal: it starts the command only after the wait.
 
 import { createHash } from 'node:crypto'
+import { isFresh } from './host-snapshot.mjs'
 
 export const MIN_RECORDED_MS = 3000
 const KEPT_DURATIONS = 5
 const KEPT_COMMANDS = 200
 const ESTIMATE_CAP = 95
 const REAL_CAP = 99
-const SNAPSHOT_FRESH_MS = 60000
 
 // The child of a waiting gate, if any, is only its console host.
 const isConsoleHost = (row) => /^conhost\.exe$/i.test(row.name)
@@ -117,8 +117,7 @@ function inVietnamese(reason) {
 // Why gates wait now, from the snapshot of `ak host watch`. A gate sleeps up to a minute between checks,
 // so it can still wait after the machine has recovered.
 export function waitReason(snapshot, now) {
-  const sampledAt = Date.parse(snapshot?.sampled_at ?? '')
-  if (!Number.isFinite(sampledAt) || now - sampledAt > SNAPSHOT_FRESH_MS) return 'chưa rõ lý do'
+  if (!isFresh(snapshot, now)) return 'chưa rõ lý do'
   if (snapshot.verdict === 'go' || snapshot.verdict === 'throttle') return 'máy đã rảnh, sắp chạy'
   if (snapshot.verdict !== 'hold' && snapshot.verdict !== 'clean') return 'chưa rõ lý do'
   const blocking = (snapshot.reasons ?? []).filter((reason) => /\b(?:hold|clean)\b/.test(reason))

@@ -127,6 +127,12 @@ test('a bot without a name or an agent is listed under its id, with the agent un
   assert.deepEqual(bots.view().rows, [{ id: 'bare', name: 'bare', agent: null, paused: false, launch: null }])
 })
 
+test('a bot without an agent is given the picked one', async () => {
+  const orcaAgents = fakeAgents({ listBots: async () => ({ bots: [{ id: 'bare' }] }) })
+  await create(orcaAgents).save({ bots: ['bare'], agent: 'claude', model: 'opus' })
+  assert.deepEqual(orcaAgents.sets, [['bot', 'set', '--bot', 'bare', '--agent', 'claude', '--model', 'opus']])
+})
+
 test('a reading waits for a running save', async () => {
   const steps = []
   const listBots = async () => {

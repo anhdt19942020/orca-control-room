@@ -141,7 +141,9 @@ test('outside text is never read as HTML', () => {
 
 test('the roles section is in the settings tab and is not folded', async () => {
   const html = await readFile(new URL('../panel/index.html', import.meta.url), 'utf8')
-  assert.ok(html.indexOf('id="roles-section"') > html.indexOf('<main id="settings"'))
+  const settings = html.indexOf('<div id="settings"')
+  assert.ok(settings > -1)
+  assert.ok(html.indexOf('id="roles-section"') > settings)
   assert.doesNotMatch(html, /<details id="roles"|roles-summary/)
 })
 

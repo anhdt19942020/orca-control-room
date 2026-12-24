@@ -104,7 +104,8 @@ export function modelChoices(models, search, chosenId) {
   const chosen = models.find((model) => model.id === chosenId)
   // The ticked model stays in sight when the search no longer matches it.
   if (chosen && !shown.includes(chosen)) shown.unshift(chosen)
-  return { shown, more: Math.max(0, matches.length - MATCH_LIMIT), none: search.trim() !== '' && matches.length === 0 }
+  const more = matches.filter((model) => !shown.includes(model)).length
+  return { shown, more, none: search.trim() !== '' && matches.length === 0 }
 }
 
 export const botListHtml = (rows) =>
@@ -119,7 +120,8 @@ export const botListHtml = (rows) =>
 
 export function resultHtml(result) {
   if (!result) return ''
-  if (result.error) return `<p class="error" role="alert">${escapeHtml(result.error)}</p>`
+  // An answer can be lost after the worker changed some bots.
+  if (result.error) return `<p class="error" role="alert">${escapeHtml(result.error)}</p>${note('Một số bot có thể đã đổi, hãy xem lại danh sách.')}`
   // The bots that were changed are counted also when another one was refused.
   const done = result.saved > 0 ? `<p class="muted" role="status">Đã đổi ${result.saved} bot.</p>` : ''
   return done + result.failures.map(({ name, error }) => `<p class="error" role="alert">${escapeHtml(name)}: ${escapeHtml(error)}</p>`).join('')
@@ -283,7 +285,7 @@ export function createBotsEditor({ container, request, onSaved }) {
       if (!Array.isArray(results)) throw new Error('Không đọc được kết quả.')
     } catch (error) {
       // The worker may have changed some bots before the answer was lost, so the list is read again.
-      setState({ ...state, saving: false, result: { error: `${error.message} Một số bot có thể đã đổi, hãy xem lại danh sách.` } })
+      setState({ ...state, saving: false, result: { error: error.message } })
       onSaved()
       return
     }

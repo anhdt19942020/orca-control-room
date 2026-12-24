@@ -67,6 +67,8 @@ test('the preview has one line per ticked bot and marks the ones that do not cha
     'ManBot: claude · sonnet · high → claude · sonnet · high (không đổi)'
   ])
   assert.deepEqual(previewLines(form(['ManBot']), rows), [])
+  const unread = [bot('QcBot', { launch: null })]
+  assert.deepEqual(previewLines(chooseModel(form(['QcBot']), 'opus'), unread), ['QcBot: claude · model chưa rõ → claude · opus · effort chưa rõ'])
 })
 
 test('saving sends the ticked bots, and the effort only when one is chosen', () => {
@@ -95,6 +97,7 @@ test('a long pool is searched: eight matches at most, and the ticked model stays
   assert.equal(modelChoices(many.slice(0, 8), '', null).shown.length, 8)
   assert.deepEqual(modelChoices(many, '', null), { shown: many.slice(0, 8), more: 12, none: false })
   assert.equal(modelChoices(many, '', 'gpt-19').shown[0], many[19])
+  assert.equal(modelChoices(many, '', 'gpt-19').more, 11)
   assert.equal(modelChoices(many, 'gpt', null).shown.length, 8)
   assert.equal(modelChoices(many, 'gpt', null).more, 12)
   assert.deepEqual(modelChoices(many, 'zzz', 'gpt-19'), { shown: [many[19]], more: 0, none: true })
@@ -116,7 +119,7 @@ test('the result names each bot that failed', () => {
   assert.match(resultHtml({ saved: 2, failures: [] }), /role="status">Đã đổi 2 bot\./)
   assert.match(resultHtml({ saved: 1, failures: [{ name: 'A', error: 'x' }, { name: 'B', error: 'y' }] }), /Đã đổi 1 bot\.<\/p>.*A: x<\/p>.*B: y<\/p>/)
   assert.doesNotMatch(resultHtml({ saved: 0, failures: [{ name: 'A', error: 'x' }] }), /Đã đổi/)
-  assert.match(resultHtml({ error: 'timeout' }), /role="alert">timeout/)
+  assert.match(resultHtml({ error: 'timeout' }), /role="alert">timeout<\/p>.*Một số bot có thể đã đổi/)
   assert.equal(resultHtml(null), '')
 })
 

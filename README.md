@@ -2,14 +2,20 @@
 
 An Orca sidebar panel for the working information of one machine. Windows only for now.
 
-It has six sections:
+It has two tabs. **Dashboard** shows what the machine and the agents do:
 
 - **Máy** (machine): CPU load with a chart of 59 seconds, memory, disk activity and free space, and one line of advice about starting more agents.
 - **Phiên làm việc** (sessions): what needs you first, then what went wrong, what looks risky, and what is being worked on.
 - **Hàng chờ máy** (host queue): every command started through `ak host gate`, running or waiting.
 - **Hiệu suất 24 giờ qua** (performance): accepted tasks, time, questions to you, and tokens.
 - **Model Claude 24 giờ qua**: the share of each Claude model.
+
+**Cài đặt** (settings) holds what you choose:
+
 - **Vai worker** (worker roles): which agent and model write code, review and scout, and a way to pick another one.
+- **Model cho bot** (bot models): the agent, model and effort of every Orca bot, and a way to change several bots at once.
+
+The panel opens on the tab that you used last.
 
 Every limit behind a label, a colour or a warning is in `src/thresholds.mjs`.
 
@@ -75,6 +81,17 @@ The harness keeps one role config, `~/.agents/orca-workers.json`, with three rol
 - When the agent of a role changes, the old one becomes its last fallback.
 - The fallback order, the effort range and a new role config are still set with `/man:worker-setup` in a chat.
 
+## Bot models
+
+The section lists the bots that `orca bot list` reports on this machine, each with its agent, model and effort. Orca's command line does not print the saved model, so the model and effort come from Orca's own profile state, read-only. That format is internal to Orca: when it cannot be read, the line says "chưa rõ" and the change below still works.
+
+Tick one or more bots, or "Chọn tất cả". Pick the agent, a model from the list that Orca offers for that agent (`orca agent models`), and an effort. Read the line of each bot, before and after, and press "Áp dụng".
+
+- Every change is one `orca bot set` per bot. Orca checks the agent, model and effort before it saves. The plugin never writes Orca's state itself.
+- Each bot gets its own result. A bot that Orca refuses stays ticked with the reason; the others are changed.
+- "Giữ nguyên" leaves the effort of each bot alone. Orca still clears an effort that the new model does not have, and clears model and effort when the agent changes; the preview shows that as "effort mặc định".
+- A change counts for the new chats and automations of the bot. A chat that is open on the defaults of the bot can switch on its next turn.
+
 ## Host queue
 
 `ak host gate` keeps no record of its queue, so the panel reads the process table every 3 seconds. A gate whose command has started is running; a gate without one is waiting. The reason for a wait comes from the snapshot of `ak host watch`.
@@ -97,13 +114,13 @@ Limits:
 orca plugin install anhdt19942020/orca-control-room
 ```
 
-Orca lists the access and prints the command that approves it. The plugin runs as a trusted worker because these sources need full access to the machine. It reads the process list, the Orca sessions and the Claude session logs, and changes the worker role config only when you press "Lưu". The permission to change workspaces is used only to open the session that you click. It makes no network connections, and answers or stops no agent. It stores only run times, under a hash of the project and command, and which sections are collapsed; prompts and logs are never written anywhere.
+Orca lists the access and prints the command that approves it. The plugin runs as a trusted worker because these sources need full access to the machine. It reads the process list, the Orca sessions and the Claude session logs, changes the worker role config only when you press "Lưu", and changes the default agent, model and effort of a bot only when you press "Áp dụng". The permission to change workspaces is used only to open the session that you click. It makes no network connections, and answers or stops no agent. It stores only run times, under a hash of the project and command, which sections are collapsed and which tab is open; prompts and logs are never written anywhere.
 
 ## Add a section
 
 1. Put the reading in its own module in `src/`, and add its `view()` to the answer of `room.read` in `src/worker.mjs`.
 2. Put the HTML in `panel/<name>-section.js` as a function from that view to a string. Pass every outside text through `escapeHtml`.
-3. Add a `<section>` to `panel/index.html` and one line to `render()` in `panel/panel.js`.
+3. Add a `<section>` to the tab it belongs to in `panel/index.html` (`#dashboard` or `#settings`) and one line to `render()` in `panel/panel.js`.
 
 ## Develop
 

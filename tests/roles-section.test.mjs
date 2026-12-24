@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import {
   canSave, chooseAgent, chooseModel, editorHtml, editorParts, matchingModels, openEditor, previewInput,
-  roleBlockHtml, roleShellsHtml, rolesStatusHtml, rolesSummary, typeCostCap, typeSearch
+  roleBlockHtml, roleShellsHtml, rolesStatusHtml, typeCostCap, typeSearch
 } from '../panel/roles-section.js'
 
 const hostile = '"><img src=x>'
@@ -20,13 +20,6 @@ const editor = (extra) => ({
   agents,
   pools: { omp: { models: [model('cockpit/astra', true, 'Astra'), ...many] }, agy: { models: [model('helium', false)] } },
   ...extra
-})
-
-test('the closed section names the model that writes and the one that reviews', () => {
-  assert.equal(rolesSummary(roles()), 'code claude-sonnet-5-6 · review gpt-6.3-astra')
-  assert.equal(rolesSummary(roles({ rows: [row('fix', ['claude', null])] })), 'code chưa có model · review chưa có model')
-  assert.equal(rolesSummary(roles({ ready: false })), '')
-  assert.equal(rolesSummary(roles({ missing: true })), '')
 })
 
 test('each state of the role table is said', () => {
@@ -141,16 +134,15 @@ test('outside text is never read as HTML', () => {
     editorHtml(state),
     editorHtml({ ...state, preview: { error: hostile }, agentsError: hostile, pools: { [hostile]: { error: hostile } } }),
     roleBlockHtml(row('fix', [hostile, hostile], [hostile, hostile])),
-    rolesSummary(roles({ rows: [row('fix', [hostile, hostile])] })),
     rolesStatusHtml(roles({ error: hostile }))
   ]
   pages.forEach((html) => assert.doesNotMatch(html, /<img/))
 })
 
-test('the roles section is the last one and is folded at first', async () => {
+test('the roles section is in the settings tab and is not folded', async () => {
   const html = await readFile(new URL('../panel/index.html', import.meta.url), 'utf8')
-  assert.ok(html.indexOf('id="roles"') > html.indexOf('id="models"'))
-  assert.match(html, /<details id="roles">/)
+  assert.ok(html.indexOf('id="roles-section"') > html.indexOf('<main id="settings"'))
+  assert.doesNotMatch(html, /<details id="roles"|roles-summary/)
 })
 
 test('other models of the role on the same agent are named, because the harness picks among them', () => {

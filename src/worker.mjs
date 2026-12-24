@@ -2,12 +2,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { readAcceptance } from './acceptance-ledger.mjs'
+import { createBotModels } from './bot-models.mjs'
 import { cpuLoad } from './cpu.mjs'
 import { placeOf } from './git-place.mjs'
 import { createProbe } from './host-probe.mjs'
 import { readHostSnapshot } from './host-snapshot.mjs'
 import { createLoadAdvice } from './load-advice.mjs'
 import { machineView } from './machine.mjs'
+import { createOrcaAgents } from './orca-agents.mjs'
 import { performanceOf, tasksFrom } from './performance.mjs'
 import { createQueueTracker } from './queue-tracker.mjs'
 import { repeat } from './repeat.mjs'
@@ -21,6 +23,8 @@ const SESSIONS_EVERY_MS = 5000
 const ACCEPTANCE_EVERY_MS = 15000
 // The role config also changes outside the panel, from a chat.
 const ROLES_EVERY_MS = 30000
+// Bots are also added and changed outside the panel.
+const BOTS_EVERY_MS = 30000
 const CHART_KEPT_MS = 70000
 // Older readings must not support a claim about what a session does now.
 const FRESH_MS = 60000
@@ -145,9 +149,14 @@ function startPerformance({ worktrees, usage }) {
   }
 }
 
-function startRoles() {
-  const roles = createWorkerRoles()
+function startRoles(orcaAgents) {
+  const roles = createWorkerRoles({ orcaAgents })
   return { ...roles, stop: repeat(roles.refresh, ROLES_EVERY_MS) }
+}
+
+function startBots(orcaAgents) {
+  const bots = createBotModels({ orcaAgents })
+  return { ...bots, stop: repeat(bots.refresh, BOTS_EVERY_MS) }
 }
 
 // Orca gives plugins no way to select one chat of a workspace; for a chat its workspace is shown.
@@ -168,8 +177,11 @@ export default async function activate(orca) {
   const logs = startClaudeLogs()
   const sessions = startSessions(logs)
   const performance = startPerformance({ worktrees: sessions.worktrees, usage: logs.usage })
-  const roles = startRoles()
-  running = [cpu, host, sessions, performance, logs, roles]
+  // One copy, so that both settings sections share the model lists already read.
+  const orcaAgents = createOrcaAgents()
+  const roles = startRoles(orcaAgents)
+  const bots = startBots(orcaAgents)
+  running = [cpu, host, sessions, performance, logs, roles, bots]
   orca.panels.handle('room.read', () => {
     const { ready, error, models } = logs.usage()
     return {
@@ -179,13 +191,17 @@ export default async function activate(orca) {
       queue: host.queueView(),
       performance: safely(performance.view, {}),
       models: { ready, error, models },
-      roles: roles.view()
+      roles: roles.view(),
+      bots: bots.view()
     }
   })
   orca.panels.handle('roles.agents', () => roles.agents())
   orca.panels.handle('roles.models', (input) => roles.models(input ?? {}))
   orca.panels.handle('roles.preview', (input) => roles.preview(input ?? {}))
   orca.panels.handle('roles.save', (input) => roles.save(input ?? {}))
+  orca.panels.handle('bots.agents', () => bots.agents())
+  orca.panels.handle('bots.models', (input) => bots.models(input ?? {}))
+  orca.panels.handle('bots.save', (input) => bots.save(input ?? {}))
   orca.panels.handle('session.open', ({ id }) => openSession(orca, sessions.worktrees(), id))
   // The hidden item keeps this worker running while the sidebar is closed, so run times are still learned.
   await orca.host.call('statusBar.update', { id: 'keep-alive', visible: false }).catch(() => null)

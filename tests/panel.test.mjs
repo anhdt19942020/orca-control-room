@@ -39,11 +39,12 @@ test('the queue comes third, after the machine and the sessions, and there is no
   assert.doesNotMatch(html, /quota|hạn mức/i)
 })
 
-test('the page has the chart and the queue and no tab bar', async () => {
+test('the page has two tabs, and the chart and the queue are on the first', async () => {
   const html = await readFile(new URL('../panel/index.html', import.meta.url), 'utf8')
   assert.match(html, /id="cpu-chart"/)
   assert.match(html, /id="queue-list"/)
-  assert.doesNotMatch(html, /tablist/)
+  assert.match(html, /role="tablist"/)
+  assert.ok(html.indexOf('id="queue-list"') < html.indexOf('<div id="settings" class="tab-panel" role="tabpanel" aria-labelledby="tab-settings" hidden>'))
 })
 
 test('real, estimated and unknown progress look different', () => {

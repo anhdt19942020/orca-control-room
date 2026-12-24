@@ -6,7 +6,11 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <main>
+    <nav class="tabs" role="tablist" aria-label="Khu vực">
+      <button type="button" role="tab" id="tab-dashboard" aria-controls="dashboard" aria-selected="true">Dashboard</button>
+      <button type="button" role="tab" id="tab-settings" aria-controls="settings" aria-selected="false" tabindex="-1">Cài đặt</button>
+    </nav>
+    <div id="dashboard" class="tab-panel" role="tabpanel" aria-labelledby="tab-dashboard">
       <section aria-label="Máy">
         <div id="cpu-head"></div>
         <div id="cpu-chart" role="img" aria-label="Biểu đồ CPU trong 59 giây gần nhất">
@@ -56,17 +60,19 @@
           <div id="models-list" class="models"></div>
         </details>
       </section>
+    </div>
+    <div id="settings" class="tab-panel" role="tabpanel" aria-labelledby="tab-settings" hidden>
       <section id="roles-section" aria-labelledby="roles-title" hidden>
-        <details id="roles">
-          <summary class="fold">
-            <h2 id="roles-title">Vai worker</h2>
-            <span id="roles-summary" class="when-closed"></span>
-          </summary>
-          <div id="roles-status"></div>
-          <div id="roles-list" class="roles"></div>
-        </details>
+        <header><h2 id="roles-title">Vai worker</h2></header>
+        <div id="roles-status"></div>
+        <div id="roles-list" class="roles"></div>
       </section>
-    </main>
+      <section id="bots-section" aria-labelledby="bots-title">
+        <header><h2 id="bots-title">Model cho bot</h2><span id="bots-summary"></span></header>
+        <div id="bots-status"></div>
+        <div id="bots-editor" class="bots"></div>
+      </section>
+    </div>
     <script type="module" src="panel.js"></script>
   </body>
 </html>

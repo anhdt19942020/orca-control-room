@@ -1,3 +1,4 @@
+import { failure, matchingByWords, note, radioHtml } from './form-parts.js'
 import { escapeHtml, setHtml } from './html.js'
 
 const ROLES = [
@@ -10,21 +11,10 @@ const MATCH_LIMIT = 8
 const COST_MIN = 1
 const COST_MAX = 1000
 
-const note = (text) => `<p class="muted">${text}</p>`
-const failure = (text) => `<p class="error">${text}</p>`
-
 const modelName = (model) => (model ? escapeHtml(model) : 'chưa có model')
 // With several models on one agent the harness takes the one whose tier fits the task.
 const otherModels = (others = []) => (others.length > 0 ? ` (hoặc ${others.map(escapeHtml).join(', ')} tùy hạng việc)` : '')
 const linkText = ({ agent, model, others }) => `${escapeHtml(agent)} · ${modelName(model)}${otherModels(others)}`
-
-const primaryOf = (rows, role) => rows.find((row) => row.role === role)?.chain[0]
-
-export function rolesSummary({ ready, error, missing, rows }) {
-  if (!ready || error || missing) return ''
-  const short = (role) => modelName(primaryOf(rows, role)?.model?.split('/').at(-1))
-  return `code ${short('fix')} · review ${short('grade')}`
-}
 
 export function rolesStatusHtml({ ready, error, missing }) {
   if (error) return failure(`Không đọc được bảng phân vai: ${escapeHtml(error)}`)
@@ -94,17 +84,7 @@ export function previewInput(state) {
 
 export const canSave = ({ preview, saving }) => !saving && Boolean(preview?.chain)
 
-export function matchingModels(models, text) {
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean)
-  if (words.length === 0) return []
-  return models.filter((model) => {
-    const haystack = `${model.id} ${model.label ?? ''}`.toLowerCase()
-    return !model.declared && words.every((word) => haystack.includes(word))
-  })
-}
-
-const radioHtml = (name, value, content) =>
-  `<label class="choice"><input type="radio" name="${name}" value="${escapeHtml(value)}"><span>${content}</span></label>`
+export const matchingModels = (models, text) => matchingByWords(models, text).filter((model) => !model.declared)
 
 function agentsHtml({ agents, agentsError }) {
   if (agentsError) return failure(escapeHtml(agentsError))

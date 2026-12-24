@@ -1,17 +1,13 @@
-import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { orcaProgram } from './sessions.mjs'
+import { answerOf, createOrcaAgents, createQueue, list, requireValue, run, runOrca } from './orca-agents.mjs'
 
 const ROLES = ['fix', 'grade', 'general']
 const TIERS = [1, 2, 3]
 const MAX_COST_CAP = 1000
-const RUN_TIMEOUT_MS = 15000
-const MAX_ANSWER_BYTES = 8 * 1024 * 1024
-const POOL_KEPT_MS = 5 * 60 * 1000
 
 const NO_CLI = 'Không tìm thấy công cụ phân vai của harness (man-dispatch).'
 const CHANGED = 'Bảng phân vai vừa đổi ở nơi khác. Hãy xem trước lại.'
@@ -42,36 +38,9 @@ export function findCli() {
   return files.find((file) => existsSync(file)) ?? null
 }
 
-// A failed command still answers with JSON on stdout; only a run without a whole answer rejects.
-const run = (program, args, env) => new Promise((resolve, reject) => {
-  const options = { env, timeout: RUN_TIMEOUT_MS, maxBuffer: MAX_ANSWER_BYTES, windowsHide: true }
-  execFile(program, args, options, (error, stdout) => {
-    if (error && (error.killed || !stdout)) return reject(error)
-    resolve(stdout)
-  })
-})
-
 // The plugin runs inside Orca's own program, which acts as Node only when told to.
 export const runNode = (args) => run(process.execPath, args, { ...process.env, ELECTRON_RUN_AS_NODE: '1' })
-export const runOrca = (args) => run(orcaProgram(), args, process.env)
 
-async function answerOf(start, who) {
-  let stdout
-  try {
-    stdout = await start()
-  } catch (error) {
-    throw new Error(error.killed ? `${who} không trả lời kịp.` : `Không chạy được ${who}: ${error.message}`)
-  }
-  try {
-    const answer = JSON.parse(stdout)
-    if (answer && typeof answer === 'object') return answer
-  } catch {
-    // Reported below, like any other answer that is not an object.
-  }
-  throw new Error(`${who} trả lời không đọc được.`)
-}
-
-const list = (value) => (Array.isArray(value) ? value : [])
 const entryOf = (object, key) => (object && Object.hasOwn(object, key) ? object[key] : null)
 const declaredModel = (config, agent, model) => list(entryOf(config?.agents, agent)?.models).find((one) => one?.id === model) ?? null
 
@@ -96,12 +65,6 @@ function viewOf({ ok, missing, config, errors, error }) {
   return { ready: true, error: problem, missing: false, rows: rowsOf(config) }
 }
 
-// A value goes to a command line, where a leading dash is an option and a comma splits a list.
-function requireValue(value, what) {
-  const isSafe = typeof value === 'string' && value !== '' && !value.startsWith('-') && !/[,\p{Cc}]/u.test(value)
-  if (!isSafe) throw new Error(`${what} không hợp lệ.`)
-}
-
 function checkedInput({ role, agent, model, tier, costCap, revision } = {}) {
   if (!ROLES.includes(role)) throw new Error('Vai không hợp lệ.')
   requireValue(agent, 'Agent')
@@ -120,18 +83,11 @@ export function createWorkerRoles({
   runNode: startNode = runNode,
   runOrca: startOrca = runOrca,
   tempDir = os.tmpdir(),
-  now = Date.now
+  now = Date.now,
+  orcaAgents = createOrcaAgents({ runOrca: startOrca, now })
 } = {}) {
-  const pools = new Map()
+  const oneAtATime = createQueue()
   let kept = emptyView
-  let queue = Promise.resolve()
-
-  // One change at a time, so that a save cannot run between the steps of another one.
-  function oneAtATime(job) {
-    const done = queue.then(job)
-    queue = done.catch(() => {})
-    return done
-  }
 
   async function cli(file, args) {
     if (!cliFile) throw new Error(NO_CLI)
@@ -152,30 +108,10 @@ export function createWorkerRoles({
     throw cliError(String(answer.error))
   }
 
-  async function orca(args) {
-    const answer = await answerOf(() => startOrca([...args, '--json']), 'Orca')
-    if (!answer.ok) throw new Error(`Orca báo lỗi: ${answer.error?.message ?? 'không rõ'}`)
-    return answer.result
-  }
-
-  async function installedAgents() {
-    const result = await orca(['agent', 'installed'])
-    return list(result?.agents).filter((agent) => typeof agent?.id === 'string')
-  }
-
   async function requireAgent(config, agent) {
     if (entryOf(config?.agents, agent)) return
-    if ((await installedAgents()).some(({ id }) => id === agent)) return
+    if ((await orcaAgents.installed()).some(({ id }) => id === agent)) return
     throw new Error('Agent không có trong Orca hay bảng phân vai.')
-  }
-
-  async function poolOf(agent) {
-    const known = pools.get(agent)
-    if (known && now() - known.at < POOL_KEPT_MS) return known.models
-    const result = await orca(['agent', 'models', '--agent', agent])
-    const models = list(result?.models).filter((model) => typeof model?.id === 'string')
-    pools.set(agent, { at: now(), models })
-    return models
   }
 
   async function refresh() {
@@ -188,7 +124,7 @@ export function createWorkerRoles({
 
   async function agents() {
     const config = await configIn(configFile)
-    const found = (await installedAgents()).map(({ id, name }) => ({ id, name: name ?? id, declared: Boolean(entryOf(config?.agents, id)) }))
+    const found = (await orcaAgents.installed()).map(({ id, name }) => ({ id, name: name ?? id, declared: Boolean(entryOf(config?.agents, id)) }))
     return { agents: found.sort((a, b) => b.declared - a.declared) }
   }
 
@@ -196,7 +132,7 @@ export function createWorkerRoles({
     requireValue(agent, 'Agent')
     const config = await configIn(configFile)
     await requireAgent(config, agent)
-    const found = (await poolOf(agent)).map(({ id, label }) => {
+    const found = (await orcaAgents.models(agent)).map(({ id, label }) => {
       const declared = declaredModel(config, agent, id)
       return { id, label: label ?? id, declared: Boolean(declared), tier: declared?.tier ?? null }
     })
@@ -219,7 +155,7 @@ export function createWorkerRoles({
     await requireAgent(config, agent)
     const addsAgent = !entryOf(config.agents, agent)
     const addsModel = !declaredModel(config, agent, model)
-    if (addsModel && !(await poolOf(agent)).some(({ id }) => id === model)) throw new Error('Model không có trong danh sách của agent này.')
+    if (addsModel && !(await orcaAgents.models(agent)).some(({ id }) => id === model)) throw new Error('Model không có trong danh sách của agent này.')
     if (addsModel && tier == null) throw new Error('Model mới cần chọn bậc (1, 2 hoặc 3).')
     if (addsAgent && costCap == null) throw new Error('Agent mới cần mức trần chi phí.')
     // The picked model becomes the only one of its agent, so that every task of the role gets it.

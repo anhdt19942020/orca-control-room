@@ -2,12 +2,12 @@
   "manifestVersion": 2,
   "id": "control-room",
   "name": "Control Room",
-  "version": "1.0.0",
-  "description": "Working information in the Orca sidebar: CPU load, and every command waiting in or running through ak host gate, with its progress.",
+  "version": "1.2.0",
+  "description": "Working information in the Orca sidebar: machine load, agent sessions by what needs you first, the ak host gate queue with progress, 24-hour performance, and the Claude models in use.",
   "license": "MIT",
   "repository": "https://github.com/anhdt19942020/orca-control-room",
   "engines": {
-    "orca": ">=1.4.248"
+    "orca": ">=1.4.320"
   },
   "execution": "trusted-worker",
   "pluginApi": 1,
@@ -34,6 +34,9 @@
   "capabilities": [
     {
       "kind": "storage:own"
+    },
+    {
+      "kind": "workspace:write"
     }
   ]
 }

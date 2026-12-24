@@ -10,13 +10,23 @@ const meterHtml = (label, percent, text) =>
   `<div class="bar" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><i style="width:${percent}%"></i></div>` +
   `<b>${text}</b></div>`
 
+const oneDecimal = (value) => value.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
 const driveHtml = ({ name, freeGb, low }) =>
-  `<span class="${low ? 'low' : ''}">${escapeHtml(name)} còn ${Math.round(freeGb)} GB${low ? ', sắp đầy' : ''}</span>`
+  `<span class="${low ? 'low' : ''}">${escapeHtml(name.replace(/:$/, ''))} còn ${Math.round(freeGb)} GB${low ? ', sắp đầy' : ''}</span>`
 
 function diskHtml(disk) {
   if (!disk) return '<p class="hint">Chưa có số liệu ổ đĩa mới từ ak host watch.</p>'
-  return meterHtml('Ổ đĩa', disk.activePercent, `bận ${disk.activePercent}%`) + `<div class="drives">${disk.drives.map(driveHtml).join('')}</div>`
+  return meterHtml('Ổ đĩa', disk.activePercent, `bận ${disk.activePercent}%`) + `<div class="drives">${disk.drives.map(driveHtml).join(' · ')}</div>`
 }
 
-export const machineHtml = ({ memory, disk }) =>
-  meterHtml('RAM', memory.usedPercent, `${memory.usedPercent}% · còn ${memory.freeGb.toFixed(1)} GB`) + diskHtml(disk)
+const ADVICE = {
+  hold: ({ reasons }) => `⚠ Hạn chế mở thêm · ${escapeHtml(reasons.join(', '))}`,
+  ok: ({ cpuMean }) => ['Chưa thấy quá tải', cpuMean !== null && `CPU trung bình 60 giây ${Math.round(cpuMean)}%`].filter(Boolean).join(' · '),
+  unknown: () => 'Đang đo tải, cần khoảng 1 phút'
+}
+
+const adviceHtml = (advice) => (advice ? `<p class="advice ${advice.level}">${ADVICE[advice.level](advice)}</p>` : '')
+
+export const machineHtml = ({ memory, disk, advice }) =>
+  meterHtml('RAM', memory.usedPercent, `${memory.usedPercent}% · còn ${oneDecimal(memory.freeGb)} GB`) + diskHtml(disk) + adviceHtml(advice)

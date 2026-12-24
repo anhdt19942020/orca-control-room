@@ -1,11 +1,14 @@
-import { createReadStream } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
+import { createAddedLines } from './added-lines.mjs'
+import { PERFORMANCE } from './thresholds.mjs'
 
-const WINDOW_MS = 24 * 60 * 60 * 1000
-const CHUNK_BYTES = 1024 * 1024
-const NEWLINE = 10
 const SHOWN_MODELS = 4
+const QUESTION_TOOL = 'AskUserQuestion'
+// A model name that marks an answer written by the program itself.
+const NO_MODEL = '<synthetic>'
+// Kinds of refused calls that the person did see: they answered no, or stopped the turn.
+const SEEN_REFUSALS = new Set(['user-rejected', 'interrupted'])
 
 // claude-opus-5-6 → Opus 5.6; claude-haiku-4-5-20251001 → Haiku 4.5
 export function modelName(id) {
@@ -15,17 +18,32 @@ export function modelName(id) {
   return `${family[0].toUpperCase()}${family.slice(1)} ${minor ? `${major}.${minor}` : major}`
 }
 
-// → { id, model, output, at } of an answer line in a session log, or null.
-function answerIn(line) {
-  if (!line.includes('"usage"') || !line.includes('"assistant"')) return null
+// → the parsed line when it can hold an answer, a question or a refused call, else null.
+function entryIn(line) {
+  const wanted = (line.includes('"usage"') && line.includes('"assistant"')) ||
+    line.includes(`"${QUESTION_TOOL}"`) || line.includes('"toolDenialKind"')
+  if (!wanted) return null
   try {
-    const { type, timestamp, message } = JSON.parse(line)
-    if (type !== 'assistant' || !message?.id || !message.usage) return null
-    return { id: message.id, model: message.model, output: message.usage.output_tokens ?? 0, at: Date.parse(timestamp) }
+    return JSON.parse(line)
   } catch {
     return null
   }
 }
+
+const blocksOf = (message) => (Array.isArray(message?.content) ? message.content : [])
+
+// Only numbers and ids leave a line.
+function answerIn({ type, message }, at) {
+  if (type !== 'assistant' || !message?.id || !message.usage) return null
+  const { input_tokens: input, cache_creation_input_tokens: cacheWrite, cache_read_input_tokens: cacheRead, output_tokens: output } = message.usage
+  return { id: message.id, model: message.model, input: input ?? 0, cacheWrite: cacheWrite ?? 0, cacheRead: cacheRead ?? 0, output: output ?? 0, at }
+}
+
+const questionsIn = ({ type, message }) =>
+  type === 'assistant' ? blocksOf(message).filter((block) => block.type === 'tool_use' && block.name === QUESTION_TOOL).map((block) => block.id) : []
+
+const refusalsIn = ({ type, message, toolDenialKind }) =>
+  type === 'user' && toolDenialKind && !SEEN_REFUSALS.has(toolDenialKind) ? blocksOf(message).filter((block) => block.type === 'tool_result').map((block) => block.tool_use_id) : []
 
 // → [{ name, percent, messages }], the largest share first, with the small ones joined.
 export function modelShares(answers) {
@@ -42,47 +60,58 @@ export function modelShares(answers) {
   return shown.map(({ name, output, messages }) => ({ name, percent: Math.round((output / all) * 100), messages }))
 }
 
-// Reads the Claude session logs below `root`. Every scan reads only what was added since the last one.
-// Keeps the model, size and time of each answer in memory; never the text.
-export function createModelUsage({ root, now = Date.now }) {
-  const readUpTo = new Map()
-  const answers = new Map()
+function tokenSums(answers) {
+  const sums = [...answers].filter(({ model }) => model !== NO_MODEL).reduce((sum, answer) => ({
+    input: sum.input + answer.input,
+    cacheWrite: sum.cacheWrite + answer.cacheWrite,
+    cacheRead: sum.cacheRead + answer.cacheRead,
+    output: sum.output + answer.output
+  }), { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 })
+  return { total: sums.input + sums.cacheWrite + sums.cacheRead + sums.output, ...sums }
+}
 
-  // One answer is logged on several lines, and a resumed session copies old lines to a new file: the id counts once.
-  function add(answer, since) {
-    if (!answer || !(answer.at >= since)) return
-    const known = answers.get(answer.id)
-    if (!known || answer.output > known.output) answers.set(answer.id, answer)
+// Reads the Claude session logs below `root`. Every scan reads only what was added since the last one.
+// Keeps the model, sizes and time of each answer and the ids of questions in memory; never the text.
+export function createModelUsage({ root, now = Date.now }) {
+  const readLines = createAddedLines()
+  const answers = new Map()
+  // Tool call id → time of the line.
+  const asked = new Map()
+  const refused = new Map()
+
+  // A resumed session copies old lines to a new file, so everything is kept by its id.
+  function add(line, since) {
+    const entry = entryIn(line)
+    const at = Date.parse(entry?.timestamp)
+    if (!(at >= since)) return
+    // One answer is logged on several lines.
+    const answer = answerIn(entry, at)
+    if (answer && !(answers.get(answer.id)?.output >= answer.output)) answers.set(answer.id, answer)
+    for (const id of questionsIn(entry)) asked.set(id, Math.min(at, asked.get(id) ?? at))
+    for (const id of refusalsIn(entry)) refused.set(id, at)
   }
 
-  async function readNew(file, size, since) {
-    const known = readUpTo.get(file) ?? 0
-    // A file that shrank was rewritten.
-    const start = known > size ? 0 : known
-    readUpTo.set(file, start)
-    if (start === size) return
-    let rest = Buffer.alloc(0)
-    for await (const chunk of createReadStream(file, { start, end: size - 1, highWaterMark: CHUNK_BYTES })) {
-      const bytes = rest.length > 0 ? Buffer.concat([rest, chunk]) : chunk
-      const end = bytes.lastIndexOf(NEWLINE) + 1
-      bytes.toString('utf8', 0, end).split('\n').forEach((line) => add(answerIn(line), since))
-      rest = bytes.subarray(end)
-    }
-    // An unfinished last line is read again next time.
-    readUpTo.set(file, size - rest.length)
+  function forget(since) {
+    for (const [id, { at }] of answers) if (at < since) answers.delete(id)
+    for (const times of [asked, refused]) for (const [id, at] of times) if (at < since) times.delete(id)
   }
 
   async function scan() {
-    const since = now() - WINDOW_MS
+    const since = now() - PERFORMANCE.windowMs
     const names = await readdir(root, { recursive: true })
     for (const name of names.filter((found) => found.endsWith('.jsonl'))) {
       const file = path.join(root, name)
       // A log can be removed between the listing and the reading.
       const info = await stat(file).catch(() => null)
-      if (info && info.mtimeMs >= since) await readNew(file, info.size, since).catch(() => null)
+      if (info && info.mtimeMs >= since) await readLines(file, info.size, (line) => add(line, since)).catch(() => null)
     }
-    for (const [id, { at }] of answers) if (at < since) answers.delete(id)
-    return modelShares(answers.values())
+    forget(since)
+    return {
+      models: modelShares(answers.values()),
+      tokens: tokenSums(answers.values()),
+      // A refused question was never shown to anybody.
+      questions: [...asked.keys()].filter((id) => !refused.has(id)).length
+    }
   }
 
   return { scan }

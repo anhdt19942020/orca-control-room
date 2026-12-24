@@ -2,12 +2,15 @@
 
 An Orca sidebar panel for the working information of one machine. Windows only for now.
 
-It has four sections:
+It has five sections:
 
-- **Máy** (machine): CPU load with a chart of 59 seconds, thread and process counts, memory, disk activity and free space.
-- **Phiên làm việc** (sessions): what needs you, what is being worked on, and what just finished.
+- **Máy** (machine): CPU load with a chart of 59 seconds, memory, disk activity and free space, and one line of advice about starting more agents.
+- **Phiên làm việc** (sessions): what needs you first, then what went wrong, what looks risky, and what is being worked on.
 - **Hàng chờ máy** (host queue): every command started through `ak host gate`, running or waiting.
+- **Hiệu suất 24 giờ qua** (performance): accepted tasks, time, questions to you, and tokens.
 - **Model Claude 24 giờ qua**: the share of each Claude model.
+
+Every limit behind a label, a colour or a warning is in `src/thresholds.mjs`.
 
 ## Machine
 
@@ -15,16 +18,43 @@ CPU and memory come from Windows. Disk activity and free space come from the sna
 
 The chart runs 3 seconds behind, so that it can slide evenly. The figures above it are current. With reduced motion set in Windows, the chart moves once per second.
 
+The advice needs about a minute of samples. It says to hold back when the CPU was at 85% or more on average for a minute, or when less than 15% of the memory was free for a whole minute. It clears after a minute below 75% CPU and above 20% free memory. It names no number of agents, because the cost of one agent is not measured.
+
 ## Sessions
 
-Read every 5 seconds with `orca worktree ps`. Shown in this order:
+Each session is in one group. The groups, in this order: needs you (longest wait first), failed (the session, or the checks of its pull request, merged ones included), warning, waiting for your review, at work, interrupted or connection lost, done. Press a group in the header to see only that group.
 
-1. Agents that wait for a person.
-2. Open pull requests with failed checks.
-3. Agents at work.
-4. Agents that were interrupted or finished in the last hour.
+| Shown | Source |
+|---|---|
+| State, waiting time, pull request and its checks | `orca worktree ps`, every 5 seconds |
+| Which Claude log belongs to a session, and whether the session is alive | Orca's own session database, opened read-only |
+| Question, current step, test counts, context, lines written, repeated errors | the Claude log of the session, new lines only |
 
-The text is the last prompt. Prompts that start like the ones Orca and bots write give way to the session title.
+Details worth knowing:
+
+- **Context** is the size of the last request plus its answer, against the point where Claude Code compacts by itself. With `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=60` and a window of 1,000,000 tokens that point is 588,000. The tooltip has all the numbers.
+- **Lines and files** are what the session wrote with its edit tools, its subagents included. Changes made by shell commands are not in it. When Claude Code continues a session in a new log, the counts start again there.
+- **Possibly stuck** needs a session that is at work and alive, with no thinking, no running command and no progress for 5 minutes.
+- **Same error** needs 3 attempts in a row of the same operation with the same error. Only the lines that name an error are compared; times, ids and line numbers in them are ignored. A subagent counts while it is at work.
+- **Same file** needs two active sessions that wrote one real path within 30 minutes. Equal names in two worktrees do not count.
+- Only Claude sessions have a log that this plugin can read. Other agents show their state, and nothing in place of what is unknown.
+
+A click opens the workspace of the session, or its terminal when it runs in one. Orca gives plugins no way to select one chat in a workspace with several.
+
+The database and the log format are internal to Orca and Claude Code. When an update changes them, the details disappear and the states stay.
+
+## Performance
+
+A task is a plan with an acceptance check in `plans/gate-outcomes.jsonl` of any workspace that Orca lists: a `verify-gate` line, or a `vibe-run` line with all its criteria met (`acs_pass` equals `acs_total`). A closed session, an opened or a merged pull request is not an accepted task.
+
+| Shown | Meaning |
+|---|---|
+| Task hoàn thành | plans whose latest check passed in the last 24 hours |
+| Đạt lần đầu | finished tasks whose first check passed |
+| Thời gian TB/task | from the time in the name of the plan folder to the passed check, waiting included |
+| Mức tự chủ | accepted tasks that needed no unplanned help, of all finished ones. It needs `unplanned_waits` in the `vibe-run` line. No tool writes that field yet, so the panel says that the data is missing; `human_waits` cannot stand in, because it also counts the approvals that the workflow asks for |
+| Số lần hỏi bạn | questions that Claude asked; planned approvals cannot be told apart |
+| Token Claude đã dùng | input, cache and output tokens of every Claude answer, each counted once |
 
 ## Claude models
 
@@ -52,7 +82,7 @@ Limits:
 orca plugin install anhdt19942020/orca-control-room
 ```
 
-Orca lists the access and prints the command that approves it. The plugin runs as a trusted worker because these sources need full access to the machine. It reads the process list, the Orca sessions and the Claude session logs. It makes no network connections. It stores only run times, under a hash of the project and command; prompts and logs are never written anywhere.
+Orca lists the access and prints the command that approves it. The plugin runs as a trusted worker because these sources need full access to the machine. It reads the process list, the Orca sessions and the Claude session logs. The permission to change workspaces is used only to open the session that you click. It makes no network connections, and answers or stops no agent. It stores only run times, under a hash of the project and command, and which sections are collapsed; prompts and logs are never written anywhere.
 
 ## Add a section
 

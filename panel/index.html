@@ -19,12 +19,14 @@
         <div id="machine"></div>
       </section>
       <section aria-labelledby="sessions-title">
-        <header>
+        <header class="sessions-head">
           <h2 id="sessions-title">Phiên làm việc</h2>
           <span id="sessions-summary"></span>
+          <ul id="sessions-filters" class="filters" aria-label="Lọc theo trạng thái"></ul>
         </header>
         <p id="sessions-error" class="error" role="alert"></p>
-        <div id="sessions-list" class="sessions"></div>
+        <div id="sessions-note"></div>
+        <ul id="sessions-list" class="session-list"></ul>
       </section>
       <section aria-labelledby="queue-title">
         <header>
@@ -34,13 +36,25 @@
         <p id="queue-error" class="error" role="alert"></p>
         <div id="queue-list" class="queue"></div>
       </section>
+      <section id="performance-section" aria-labelledby="performance-title" hidden>
+        <details id="performance">
+          <summary class="fold">
+            <h2 id="performance-title">Hiệu suất 24 giờ qua</h2>
+            <span id="performance-summary" class="when-closed"></span>
+          </summary>
+          <div id="performance-list" class="stats"></div>
+        </details>
+      </section>
       <section aria-labelledby="models-title">
-        <header>
-          <h2 id="models-title">Model Claude 24 giờ qua</h2>
-          <span>theo lượng chữ viết ra</span>
-        </header>
-        <p id="models-error" class="error" role="alert"></p>
-        <div id="models-list" class="models"></div>
+        <details id="models" open>
+          <summary class="fold">
+            <h2 id="models-title">Model Claude 24 giờ qua</h2>
+            <span class="when-open">theo token đầu ra</span>
+            <span id="models-summary" class="when-closed"></span>
+          </summary>
+          <p id="models-error" class="error" role="alert"></p>
+          <div id="models-list" class="models"></div>
+        </details>
       </section>
     </main>
     <script type="module" src="panel.js"></script>

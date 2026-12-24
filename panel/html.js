@@ -16,3 +16,15 @@ export function setHtml(element, html) {
   element.renderedHtml = html
   element.innerHTML = html
 }
+
+const COUNT_UNITS = [
+  { from: 999.95e6, size: 1e9, word: 'tỷ', digits: 1 },
+  { from: 999500, size: 1e6, word: 'triệu', digits: 1 },
+  { from: 1000, size: 1e3, word: 'nghìn', digits: 0 }
+]
+
+export function tokensText(count) {
+  const unit = COUNT_UNITS.find(({ from }) => count >= from)
+  if (!unit) return String(Math.round(count))
+  return `${(count / unit.size).toLocaleString('vi-VN', { maximumFractionDigits: unit.digits })} ${unit.word}`
+}

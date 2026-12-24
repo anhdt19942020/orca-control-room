@@ -82,6 +82,7 @@ test('the reason for a wait comes from the host snapshot', () => {
   const snapshot = (verdict, reasons) => ({ verdict, reasons, sampled_at: new Date(T).toISOString() })
   assert.equal(waitReason(snapshot('hold', ['disk throttle: active 75% latency 1 ms', 'cpu hold: busy 98%']), T), 'CPU bận 98%')
   assert.equal(waitReason(snapshot('clean', ['space clean: C:\\ has 12.3 GB free (< 25 GB)']), T), 'ổ C:\\ chỉ còn 12.3 GB')
+  assert.equal(waitReason(snapshot('hold', ['disk hold: active 12% latency 180 ms']), T), 'ổ đĩa bận 12%, trễ 180 ms')
   assert.equal(waitReason(snapshot('hold', ['gpu hold: busy']), T), 'gpu hold: busy')
   assert.equal(waitReason(snapshot('go', []), T), 'máy đã rảnh, sắp chạy')
   assert.equal(waitReason(snapshot('hold', ['cpu hold: busy 98%']), T + 61000), 'chưa rõ lý do')

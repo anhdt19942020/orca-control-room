@@ -15,12 +15,12 @@ It has two sections:
 |---|---|
 | `68%` | Real progress: the command is a `ledger-test-run`, and its log has `[27/40] ok …` lines |
 | `~40%` | Estimate: time so far against the median of the last 5 runs of the same command in the same project, at most 95% |
-| time only | First run of this command, or a run shorter than 3 seconds before |
+| time only | No earlier run of at least 3 seconds is known, or the folder of the command cannot be read |
 
 Limits:
 
 - A command that prints its progress only to the terminal cannot be read, so it gets an estimate.
-- A run that was stopped early also counts as a run time. The median hides one such run, not several.
+- A run that was stopped early also counts as a run time. The median hides one such run once there are at least three.
 - Run times are learned while Orca is open.
 
 ## Install

@@ -107,13 +107,19 @@ test('a run stays a run while its gate is ending', async () => {
 
 test('a gate in an unreadable folder neither learns nor borrows run times', async () => {
   const { world, tracker } = trackerWith()
-  world.rows = [{ ...gateRow, folder: null }, buildRow]
+  world.rows = [gateRow, buildRow]
   await tracker.refresh()
-  assert.equal(tracker.view(T).jobs[0].project, 'không rõ dự án')
   world.now = T + 5000
+  world.rows = [{ ...gateRow, pid: 20, folder: null }, { ...buildRow, pid: 21, parent: 20 }]
+  await tracker.refresh()
+  const learned = structuredClone(world.saved)
+  assert.deepEqual(Object.values(learned), [[5000]])
+  assert.equal(tracker.view(T + 1000).jobs[0].percent, undefined)
+  assert.equal(tracker.view(T).jobs[0].project, 'không rõ dự án')
+  world.now = T + 10000
   world.rows = []
   await tracker.refresh()
-  assert.equal(world.saved, undefined)
+  assert.deepEqual(world.saved, learned)
 })
 
 test('broken storage is reported once, hides nothing and is never overwritten', async () => {

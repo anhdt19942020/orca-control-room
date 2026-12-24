@@ -47,10 +47,13 @@ test('a waiting row shows how long and why', () => {
   assert.equal(queueSummary(waiting), '0 đang chạy · 1 đang chờ')
 })
 
-test('text from command lines is never read as HTML', () => {
-  const html = queueListHtml(queue([job({ label: '<img src=x onerror="a">', project: '<b>', branch: '"x' })]))
-  assert.doesNotMatch(html, /<img|<b>"|<b><b>/)
-  assert.match(html, /&lt;img src=x onerror=&quot;a&quot;&gt;/)
+test('outside text is never read as HTML', () => {
+  const hostile = '"><img src=x>'
+  for (const field of ['label', 'project', 'branch', 'reason']) {
+    const html = queueListHtml(queue([job({ state: 'waiting', reason: 'x', [field]: hostile })]))
+    assert.doesNotMatch(html, /<img/, field)
+    assert.match(html, /&quot;&gt;&lt;img src=x&gt;/, field)
+  }
 })
 
 test('loading, empty and failed queues each say so', () => {

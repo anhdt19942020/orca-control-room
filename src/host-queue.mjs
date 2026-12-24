@@ -104,7 +104,7 @@ export function withDuration(history, key, durationMs) {
 const REASONS = [
   { pattern: /^cpu \w+: busy (\d+)%/, words: (busy) => `CPU bận ${busy}%` },
   { pattern: /^memory \w+: used (\d+)%/, words: (used) => `RAM đã dùng ${used}%` },
-  { pattern: /^disk \w+: active (\d+)%/, words: (active) => `ổ đĩa bận ${active}%` },
+  { pattern: /^disk \w+: active (\d+)% latency (\d+) ms/, words: (active, latency) => `ổ đĩa bận ${active}%, trễ ${latency} ms` },
   { pattern: /^space clean: (\S+) has ([\d.]+) GB free/, words: (drive, free) => `ổ ${drive} chỉ còn ${free} GB` }
 ]
 

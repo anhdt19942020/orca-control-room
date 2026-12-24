@@ -71,3 +71,13 @@ test('the real Windows reader finds a waiting gate, its folder and its Vietnames
   assert.equal(path.resolve(job.folder), path.resolve(folder))
   assert.ok(Math.abs(Date.now() - job.since) < 60000)
 })
+
+test('the real Windows reader sees the command that a gate has started', { skip: process.platform !== 'win32' }, async (t) => {
+  const startsChild = `require('node:child_process').spawn(process.execPath, ['-e', 'process.stdin.resume()'], { stdio: ['inherit', 'ignore', 'ignore'] }).on('spawn', () => console.log('up'))`
+  const { gate } = await startGate(t, startsChild)
+  const probe = createProbe()
+  t.after(() => probe.stop())
+  const reading = await probe.read()
+  const [job] = jobsFrom(reading.rows).filter((found) => found.id.startsWith(`${gate.pid}-`))
+  assert.equal(job.state, 'running')
+})

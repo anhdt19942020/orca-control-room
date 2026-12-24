@@ -1,3 +1,4 @@
+import { botsStatusHtml, createBotsEditor } from './bots-section.js'
 import { createCpuChart } from './cpu-chart.js'
 import { cpuHeadHtml } from './cpu-section.js'
 import { queueErrorHtml, queueListHtml, queueSummary } from './host-queue-section.js'
@@ -5,15 +6,17 @@ import { escapeHtml, setHtml } from './html.js'
 import { machineHtml } from './machine-section.js'
 import { modelsErrorHtml, modelsHtml, modelsSummary } from './models-section.js'
 import { performanceHtml, performanceSummary } from './performance-section.js'
-import { createRolesEditor, rolesStatusHtml, rolesSummary } from './roles-section.js'
+import { createRolesEditor, rolesStatusHtml } from './roles-section.js'
 import { activeFilter, filterItems, renderKeyed, renderRows, visibleRows } from './session-rows.js'
 import { sessionsErrorHtml, sessionsNoteHtml, sessionsSummary } from './sessions-section.js'
+import { createTabs } from './tabs.js'
 
 const REFRESH_MS = 1000
 const REQUEST_TIMEOUT_MS = 10000
-// Saving runs the harness command line more than once.
-const ROLES_TIMEOUT_MS = 30000
+// Saving runs a command line more than once.
+const SAVE_TIMEOUT_MS = 30000
 const FOLDS_KEY = 'panel.sections'
+const TAB_KEY = 'panel.tab'
 
 const byId = (id) => document.getElementById(id)
 const drawCpu = createCpuChart(byId('cpu-chart'))
@@ -26,7 +29,7 @@ let openError = null
 // Orca can put the name of the plugin and of the request in front of what the worker said.
 async function askWorker(name, input) {
   try {
-    return await window.orca.plugin.request(name, input, { timeoutMs: ROLES_TIMEOUT_MS })
+    return await window.orca.plugin.request(name, input, { timeoutMs: SAVE_TIMEOUT_MS })
   } catch (error) {
     throw new Error(error.message.replace(/^.* answered \S+ with \w+: /, ''))
   }
@@ -34,6 +37,12 @@ async function askWorker(name, input) {
 
 const rolesEditor = createRolesEditor({
   container: byId('roles-list'),
+  request: askWorker,
+  onSaved: () => read()
+})
+
+const botsEditor = createBotsEditor({
+  container: byId('bots-editor'),
   request: askWorker,
   onSaved: () => read()
 })
@@ -76,13 +85,22 @@ function renderPerformance(performance) {
 function renderRoles(roles) {
   byId('roles-section').hidden = !roles
   if (!roles) return
-  setHtml(byId('roles-summary'), rolesSummary(roles))
   setHtml(byId('roles-status'), rolesStatusHtml(roles))
   byId('roles-list').hidden = !roles.ready || roles.missing || roles.rows.length === 0
   rolesEditor.update(roles.rows)
 }
 
-function render({ cpu, machine, queue, performance, models, roles }) {
+// An older worker sends no bots.
+function renderBots(bots) {
+  byId('bots-section').hidden = !bots
+  if (!bots) return
+  setHtml(byId('bots-status'), botsStatusHtml(bots))
+  byId('bots-editor').hidden = !bots.ready || bots.rows.length === 0
+  // A failed read must not untick what the person chose.
+  if (!bots.error || bots.rows.length > 0) botsEditor.update(bots.rows)
+}
+
+function render({ cpu, machine, queue, performance, models, roles, bots }) {
   setHtml(byId('cpu-head'), cpuHeadHtml(cpu, queue.counts))
   setHtml(byId('machine'), machineHtml(machine))
   renderSessions()
@@ -94,6 +112,7 @@ function render({ cpu, machine, queue, performance, models, roles }) {
   setHtml(byId('models-error'), modelsErrorHtml(models))
   setHtml(byId('models-list'), modelsHtml(models))
   renderRoles(roles)
+  renderBots(bots)
 }
 
 // `run` starts before anything is awaited: Orca opens a link only while the click that asked for it lasts.
@@ -125,12 +144,12 @@ byId('sessions-filters').addEventListener('click', (event) => {
 // The sticky header of the sessions must not cover a row that the keyboard scrolls to.
 const sessionsHead = document.querySelector('.sessions-head')
 new ResizeObserver(() => {
-  document.querySelector('main').style.scrollPaddingTop = `${sessionsHead.offsetHeight}px`
+  byId('dashboard').style.scrollPaddingTop = `${sessionsHead.offsetHeight}px`
 }).observe(sessionsHead)
 
 // A storage that fails only means that the sections start as the page has them.
 async function keepFolds() {
-  const folds = [byId('performance'), byId('models'), byId('roles')]
+  const folds = [byId('performance'), byId('models')]
   try {
     const answer = await window.orca.storage.get(FOLDS_KEY)
     const saved = answer?.value ?? answer
@@ -172,4 +191,5 @@ window.orca.on('theme', () => setTimeout(() => {
 new ResizeObserver(draw).observe(byId('cpu-chart'))
 readTheme()
 keepFolds()
+createTabs({ list: document.querySelector('.tabs'), storage: window.orca.storage, key: TAB_KEY })
 refresh()

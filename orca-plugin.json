@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "control-room",
   "name": "Control Room",
-  "version": "1.3.0",
-  "description": "Working information in the Orca sidebar: machine load, agent sessions by what needs you first, the ak host gate queue with progress, 24-hour performance, the Claude models in use, and the agent and model of each worker role.",
+  "version": "1.4.0",
+  "description": "Working information in the Orca sidebar: machine load, agent sessions by what needs you first, the ak host gate queue with progress, 24-hour performance, the Claude models in use, and a settings tab for the agent and model of each worker role and of each Orca bot.",
   "license": "MIT",
   "repository": "https://github.com/anhdt19942020/orca-control-room",
   "engines": {

@@ -120,6 +120,6 @@ export function waitReason(snapshot, now) {
   if (!isFresh(snapshot, now)) return 'chưa rõ lý do'
   if (snapshot.verdict === 'go' || snapshot.verdict === 'throttle') return 'máy đã rảnh, sắp chạy'
   if (snapshot.verdict !== 'hold' && snapshot.verdict !== 'clean') return 'chưa rõ lý do'
-  const blocking = (snapshot.reasons ?? []).filter((reason) => /\b(?:hold|clean)\b/.test(reason))
+  const blocking = snapshot.reasons.filter((reason) => /\b(?:hold|clean)\b/.test(reason))
   return blocking.length > 0 ? blocking.map(inVietnamese).join(', ') : 'máy đang quá tải'
 }

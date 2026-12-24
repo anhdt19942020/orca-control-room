@@ -33,6 +33,14 @@ test('a silent reader is stopped after the time limit', async () => {
   await assert.rejects(probe.read(), /did not answer in time/)
 })
 
+test('a stopped reader starts no new process', async () => {
+  let starts = 0
+  const probe = createProbe({ start: () => { starts += 1; return reader(ANSWERS)() } })
+  probe.stop()
+  await assert.rejects(probe.read(), /was stopped/)
+  assert.equal(starts, 0)
+})
+
 test('an error or broken text from the reader rejects', async (t) => {
   const failing = createProbe({ start: reader("process.stdin.on('data',()=>console.log('{\"error\":\"denied\"}'))") })
   const broken = createProbe({ start: reader("process.stdin.on('data',()=>console.log('oops'))") })

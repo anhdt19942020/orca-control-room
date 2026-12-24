@@ -19,6 +19,7 @@ const startPowershell = () =>
 export function createProbe({ start = startPowershell, timeoutMs = ANSWER_TIMEOUT_MS } = {}) {
   let child = null
   let waiting = null
+  let closed = false
 
   function settle(error, answer) {
     if (!waiting) return
@@ -29,7 +30,7 @@ export function createProbe({ start = startPowershell, timeoutMs = ANSWER_TIMEOU
     else resolve(answer)
   }
 
-  function stop(reason = 'the process reader was stopped') {
+  function drop(reason) {
     const old = child
     child = null
     if (old) old.kill()
@@ -39,7 +40,7 @@ export function createProbe({ start = startPowershell, timeoutMs = ANSWER_TIMEOU
   function open() {
     const opened = start()
     const lost = (reason) => {
-      if (child === opened) stop(reason)
+      if (child === opened) drop(reason)
     }
     opened.on('error', (error) => lost(`the process reader did not start: ${error.message}`))
     opened.on('exit', (code) => lost(`the process reader ended (exit ${code})`))
@@ -57,13 +58,20 @@ export function createProbe({ start = startPowershell, timeoutMs = ANSWER_TIMEOU
   }
 
   function read() {
+    if (closed) return Promise.reject(new Error('the process reader was stopped'))
     if (waiting) return Promise.reject(new Error('a reading is already running'))
     child ??= open()
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => stop('the process reader did not answer in time'), timeoutMs)
+      const timer = setTimeout(() => drop('the process reader did not answer in time'), timeoutMs)
       waiting = { resolve, reject, timer }
       child.stdin.write('\n')
     })
+  }
+
+  // Final: a round that is still under way must not start a new process.
+  function stop() {
+    closed = true
+    drop('the process reader was stopped')
   }
 
   return { read, stop }

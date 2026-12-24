@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { knownParts } from '../src/host-snapshot.mjs'
+import { waitReason } from '../src/host-queue.mjs'
 import { machineView } from '../src/machine.mjs'
 import { sessionsFrom } from '../src/sessions.mjs'
 
@@ -50,7 +52,8 @@ test('the task is what the person asked; prompts written by a machine give way t
   assert.equal(taskOf({ prompt: 'x'.repeat(5000) }).length, 300)
 })
 
-const snapshot = { sampled_at: new Date(NOW).toISOString(), disk: { active_pct: 61.4 }, space: [{ path: 'C:\\', free_gb: 149.8, low: false }, { path: 'D:\\', free_gb: 12, low: true }] }
+const data = { sampled_at: new Date(NOW).toISOString(), disk: { active_pct: 61.4 }, space: [{ path: 'C:\\', free_gb: 149.8, low: false }, { path: 'D:\\', free_gb: 12, low: true }], verdict: 'hold', reasons: ['cpu hold: busy 98%'] }
+const snapshot = knownParts(data)
 
 test('memory is always known; the disk only from a fresh snapshot', () => {
   const input = { totalBytes: 32 * 1024 ** 3, freeBytes: 8 * 1024 ** 3, snapshot, now: NOW }
@@ -60,7 +63,20 @@ test('memory is always known; the disk only from a fresh snapshot', () => {
   })
   assert.equal(machineView({ ...input, now: NOW + 61000 }).disk, null)
   assert.equal(machineView({ ...input, snapshot: null }).disk, null)
-  assert.equal(machineView({ ...input, snapshot: { ...snapshot, disk: { active: 5 } } }).disk, null)
-  const changed = { ...snapshot, space: [{ drive: 'C:' }, snapshot.space[1]] }
-  assert.deepEqual(machineView({ ...input, snapshot: changed }).disk.drives.map(({ name }) => name), ['D:'])
+})
+
+test('a snapshot in a changed shape costs only what is no longer known', () => {
+  const view = (changes) => {
+    const known = knownParts({ ...data, ...changes })
+    return { disk: machineView({ totalBytes: 2, freeBytes: 1, snapshot: known, now: NOW }).disk, reason: waitReason(known, NOW) }
+  }
+  assert.equal(view({}).reason, 'CPU bận 98%')
+  assert.equal(view({ disk: { active: 5 } }).disk, null)
+  assert.equal(view({ disk: null }).disk, null)
+  assert.deepEqual(view({ space: {} }).disk.drives, [])
+  assert.deepEqual(view({ space: [null, { drive: 'C:' }, data.space[1]] }).disk.drives.map(({ name }) => name), ['D:'])
+  assert.equal(view({ reasons: 'cpu hold' }).reason, 'máy đang quá tải')
+  assert.equal(view({ reasons: [null, 5] }).reason, 'máy đang quá tải')
+  assert.equal(knownParts('text'), null)
+  assert.equal(knownParts(undefined), null)
 })

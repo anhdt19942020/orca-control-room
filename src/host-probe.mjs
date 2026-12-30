@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
+import { readMacProcesses } from './mac-process-reader.mjs'
 
 const SCRIPT = fileURLToPath(new URL('./host-probe.ps1', import.meta.url))
 // A saturated machine can take several seconds; past this the process is stuck and is replaced.
@@ -76,3 +77,6 @@ export function createProbe({ start = startPowershell, timeoutMs = ANSWER_TIMEOU
 
   return { read, stop }
 }
+
+// macOS answers with two short commands, so there no process has to stay open.
+export const createProcessReader = () => (process.platform === 'darwin' ? { read: readMacProcesses, stop: () => {} } : createProbe())

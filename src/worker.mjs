@@ -6,7 +6,7 @@ import { availableBytes } from './available-memory.mjs'
 import { createBotModels } from './bot-models.mjs'
 import { cpuLoad } from './cpu.mjs'
 import { placeOf } from './git-place.mjs'
-import { createProbe } from './host-probe.mjs'
+import { createProcessReader } from './host-probe.mjs'
 import { readHostSnapshot } from './host-snapshot.mjs'
 import { createLoadAdvice } from './load-advice.mjs'
 import { machineView } from './machine.mjs'
@@ -53,7 +53,7 @@ function startCpu() {
 
 // The queue and the machine section share one reading of the host snapshot.
 function startQueueAndMachine(storage) {
-  const probe = createProbe()
+  const probe = createProcessReader()
   let snapshot = null
   const tracker = createQueueTracker({
     readProcesses: probe.read,

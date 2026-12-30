@@ -1,6 +1,6 @@
 # Control Room
 
-An Orca sidebar panel for the working information of one machine. Made for Windows. On macOS the host queue cannot be read yet.
+An Orca sidebar panel for the working information of one machine. For Windows and macOS.
 
 It has two tabs. **Dashboard** shows what the machine and the agents do:
 

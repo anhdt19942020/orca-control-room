@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { copyFile, link, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { copyFile, link, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { createProbe } from '../src/host-probe.mjs'
+import { createProbe, createProcessReader } from '../src/host-probe.mjs'
 import { jobsFrom } from '../src/host-queue.mjs'
 
 const reader = (code) => () => spawn(process.execPath, ['-e', code], { stdio: ['pipe', 'pipe', 'ignore'] })
@@ -49,13 +49,18 @@ test('an error or broken text from the reader rejects', async (t) => {
   await assert.rejects(broken.read(), /not JSON/)
 })
 
-// Node under the name ak.exe, asked to run a script called `host`, has the same command line as a real gate.
+const isMac = process.platform === 'darwin'
+const skip = !isMac && process.platform !== 'win32'
+
+// Node under the name of ak, asked to run a script called `host`, has the same command line as a real gate.
 async function startGate(t, script) {
   const folder = await mkdtemp(path.join(os.tmpdir(), 'dự án '))
-  const program = path.join(folder, 'ak.exe')
-  await link(process.execPath, program).catch(() => copyFile(process.execPath, program))
+  const program = path.join(folder, isMac ? 'ak' : 'ak.exe')
+  // On macOS node finds its libraries from its real place, so there it cannot be copied.
+  if (isMac) await symlink(process.execPath, program)
+  else await link(process.execPath, program).catch(() => copyFile(process.execPath, program))
   await writeFile(path.join(folder, 'host.js'), script)
-  const gate = spawn(program, ['host', 'gate', '--', 'node', 'tên có dấu'], { cwd: folder, stdio: ['pipe', 'pipe', 'inherit'] })
+  const gate = spawn(program, ['host', 'gate', '--', 'node', 'tên có dấu'], { cwd: folder, argv0: isMac ? 'ak' : undefined, stdio: ['pipe', 'pipe', 'inherit'] })
   t.after(async () => {
     gate.stdin.end()
     await once(gate, 'exit')
@@ -67,23 +72,23 @@ async function startGate(t, script) {
 
 const STAY = "process.stdin.on('end', () => process.exit()).resume(); console.log('up')"
 
-test('the real Windows reader finds a waiting gate, its folder and its Vietnamese text', { skip: process.platform !== 'win32' }, async (t) => {
+test('the real reader finds a waiting gate, its folder and its Vietnamese text', { skip }, async (t) => {
   const { gate, folder } = await startGate(t, STAY)
-  const probe = createProbe()
+  const probe = createProcessReader()
   t.after(() => probe.stop())
   const reading = await probe.read()
   assert.ok(reading.threads > reading.processes)
   const [job] = jobsFrom(reading.rows).filter((found) => found.id.startsWith(`${gate.pid}-`))
   assert.equal(job.state, 'waiting')
   assert.equal(job.label, 'node tên có dấu')
-  assert.equal(path.resolve(job.folder), path.resolve(folder))
+  assert.equal(await realpath(job.folder), await realpath(folder))
   assert.ok(Math.abs(Date.now() - job.since) < 60000)
 })
 
-test('the real Windows reader sees the command that a gate has started', { skip: process.platform !== 'win32' }, async (t) => {
+test('the real reader sees the command that a gate has started', { skip }, async (t) => {
   const startsChild = `require('node:child_process').spawn(process.execPath, ['-e', 'process.stdin.resume()'], { stdio: ['inherit', 'ignore', 'ignore'] }).on('spawn', () => console.log('up'))`
   const { gate } = await startGate(t, startsChild)
-  const probe = createProbe()
+  const probe = createProcessReader()
   t.after(() => probe.stop())
   const reading = await probe.read()
   const [job] = jobsFrom(reading.rows).filter((found) => found.id.startsWith(`${gate.pid}-`))

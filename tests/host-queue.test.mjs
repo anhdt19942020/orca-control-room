@@ -47,6 +47,11 @@ test('the label drops gate options and keeps a second -- of the command itself',
   assert.equal(commandLabel('ak host gate --help'), 'ak host gate')
 })
 
+test('the label shortens full Mac paths and keeps an option such as /c', () => {
+  assert.equal(commandLabel('ak host gate -- /opt/homebrew/bin/node /Users/an/run.cjs --repo .'), 'node run.cjs --repo .')
+  assert.equal(commandLabel('ak host gate -- cmd /c dir'), 'cmd /c dir')
+})
+
 test('real percent is the last finished test file', () => {
   assert.equal(loggedPercent('start\n[1/40] ok   a (1s)\n[12/40] FAIL b (2s)\n'), 30)
   assert.equal(loggedPercent('[40/40] SKIP c (0s)\n'), 99, 'the command still runs, so never 100')

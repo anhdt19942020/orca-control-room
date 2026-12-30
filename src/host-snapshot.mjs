@@ -8,7 +8,10 @@ const FILE = path.join(os.homedir(), '.agentkit', 'host', 'status.json')
 const listOf = (value, isKnown) => (Array.isArray(value) ? value.filter(isKnown) : [])
 const finiteOrNull = (value) => (Number.isFinite(value) ? value : null)
 // `ak` names a folder on the drive, which on macOS is a long path and not a drive letter.
-const driveName = (folder) => (folder.startsWith('/') ? /^\/Volumes\/([^/]+)/.exec(folder)?.[1] ?? 'ổ hệ thống' : folder.replace(/[\\/]+$/, ''))
+function driveName(folder) {
+  if (!folder.startsWith('/')) return folder.replace(/[\\/]+$/, '')
+  return /^\/Volumes\/([^/]+)/.exec(folder)?.[1] ?? 'ổ hệ thống'
+}
 const isDrive = (drive) => typeof drive?.path === 'string' && Number.isFinite(drive.free_gb)
 
 // The snapshot belongs to another program. What this code does not recognise is left out here, so the sections can

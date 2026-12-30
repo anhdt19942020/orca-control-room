@@ -4,12 +4,11 @@ const CHUNK_BYTES = 1024 * 1024
 const NEWLINE = 10
 
 // Reads log files that only grow. → read(file, size, onLine), which gives the lines added since the last call.
-// `onRewrite` is called when the file shrank, because it is then read from the start again.
+// A file that shrank was written anew, so it is read from the start again.
 export function createAddedLines() {
   const readUpTo = new Map()
-  return async function read(file, size, onLine, onRewrite = () => {}) {
+  return async function read(file, size, onLine) {
     const known = readUpTo.get(file) ?? 0
-    if (known > size) onRewrite()
     const start = known > size ? 0 : known
     readUpTo.set(file, start)
     if (start === size) return

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { orcaProgram } from './sessions.mjs'
+import { orcaProgram } from './orca-worktrees.mjs'
 
 const RUN_TIMEOUT_MS = 15000
 const MAX_ANSWER_BYTES = 8 * 1024 * 1024

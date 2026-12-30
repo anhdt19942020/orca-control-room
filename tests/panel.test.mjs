@@ -6,7 +6,6 @@ import { queueErrorHtml, queueListHtml, queueSummary } from '../panel/host-queue
 import { durationText, tokensText } from '../panel/html.js'
 import { machineHtml } from '../panel/machine-section.js'
 import { modelsErrorHtml, modelsHtml, modelsSummary } from '../panel/models-section.js'
-import { sessionsErrorHtml, sessionsNoteHtml, sessionsSummary } from '../panel/sessions-section.js'
 import { cpuLoad } from '../src/cpu.mjs'
 
 const job = (extra) => ({ id: '1', project: 'shop', branch: 'main', label: 'npm test', state: 'running', elapsedMs: 1560000, ...extra })
@@ -32,9 +31,9 @@ test('the load has a word', () => {
   assert.deepEqual([49, 50, 79, 80].map(word), ['tải thấp', 'tải vừa', 'tải vừa', 'tải cao'])
 })
 
-test('the queue comes third, after the machine and the sessions, and there is no quota', async () => {
+test('the queue comes second, after the machine, and there is no quota', async () => {
   const html = await readFile(new URL('../panel/index.html', import.meta.url), 'utf8')
-  const places = ['id="machine"', 'id="sessions-list"', 'id="queue-list"', 'id="performance"', 'id="models"'].map((id) => html.indexOf(id))
+  const places = ['id="machine"', 'id="queue-list"', 'id="performance"', 'id="models"'].map((id) => html.indexOf(id))
   assert.deepEqual(places, [...places].sort((a, b) => a - b))
   assert.doesNotMatch(html, /quota|hạn mức/i)
 })
@@ -108,19 +107,7 @@ test('one advice line says what the load allows', () => {
   assert.doesNotMatch(advised(undefined), /advice/)
 })
 
-test('the sessions header counts sessions and pull requests apart', () => {
-  const rows = [{ isSession: true }, { isSession: true }, { isSession: false }]
-  assert.equal(sessionsSummary({ ready: true, rows }), '2 phiên · 1 PR')
-  assert.equal(sessionsSummary({ ready: true, rows: rows.slice(0, 1) }), '1 phiên')
-  assert.equal(sessionsSummary({ ready: false, rows: [] }), '')
-})
-
-test('sessions and models say when they load, are empty or fail', () => {
-  assert.match(sessionsNoteHtml({ ready: false, error: null, rows: [] }), /Đang đọc phiên/)
-  assert.match(sessionsNoteHtml({ ready: true, error: null, rows: [] }), /Không có phiên nào cần để ý\./)
-  assert.equal(sessionsErrorHtml({ error: '<x>' }), 'Không đọc được phiên: &lt;x&gt;')
-  assert.equal(sessionsErrorHtml({ error: null }, '<y>'), 'Không mở được: &lt;y&gt;')
-  assert.equal(sessionsErrorHtml({ error: null }), '')
+test('models say when they load, are empty or fail', () => {
   assert.match(modelsHtml({ ready: false, error: null, models: [] }), /Đang đọc nhật ký/)
   assert.match(modelsHtml({ ready: true, error: null, models: [] }), /chưa trả lời lần nào/)
   assert.match(modelsHtml({ ready: true, error: 'x', models: [{ name: 'Opus 5.6', percent: 66, messages: 1 }] }), /66%/, 'a failed scan keeps the last shares')
@@ -155,8 +142,4 @@ test('no file of the plugin reads or shows a usage limit of a provider', async (
     const content = await readFile(new URL(name, root), 'utf8')
     assert.doesNotMatch(content, /quota|hạn mức|rate.?limit|usage.?limit|fetch\(|https?\.(?:get|request)/i, name)
   }
-})
-
-test('a lost connection to the session logs is said, with its reason', () => {
-  assert.match(sessionsErrorHtml({ error: null, detailsError: '<x>' }), /Mất kết nối với nhật ký phiên.*: &lt;x&gt;/)
 })

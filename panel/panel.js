@@ -7,8 +7,6 @@ import { machineHtml } from './machine-section.js'
 import { modelsErrorHtml, modelsHtml, modelsSummary } from './models-section.js'
 import { performanceHtml, performanceSummary } from './performance-section.js'
 import { createRolesEditor, rolesStatusHtml } from './roles-section.js'
-import { activeFilter, filterItems, renderKeyed, renderRows, visibleRows } from './session-rows.js'
-import { sessionsErrorHtml, sessionsNoteHtml, sessionsSummary } from './sessions-section.js'
 import { createTabs } from './tabs.js'
 
 const REFRESH_MS = 1000
@@ -23,8 +21,6 @@ const drawCpu = createCpuChart(byId('cpu-chart'))
 
 let latest = null
 let light = false
-let filter = null
-let openError = null
 
 // Orca can put the name of the plugin and of the request in front of what the worker said.
 async function askWorker(name, input) {
@@ -61,20 +57,6 @@ function draw() {
   if (latest) drawCpu(latest.cpu.chart, light)
 }
 
-function renderSessionsError() {
-  setHtml(byId('sessions-error'), sessionsErrorHtml(latest.sessions, openError))
-}
-
-function renderSessions() {
-  const { sessions } = latest
-  filter = activeFilter(sessions.rows, filter)
-  setHtml(byId('sessions-summary'), sessionsSummary(sessions))
-  renderSessionsError()
-  setHtml(byId('sessions-note'), sessionsNoteHtml(sessions))
-  renderKeyed(byId('sessions-filters'), filterItems(sessions.rows, filter))
-  renderRows(byId('sessions-list'), visibleRows(sessions.rows, filter))
-}
-
 function renderPerformance(performance) {
   byId('performance-section').hidden = !performance
   if (!performance) return
@@ -103,7 +85,6 @@ function renderBots(bots) {
 function render({ cpu, machine, queue, performance, models, roles, bots }) {
   setHtml(byId('cpu-head'), cpuHeadHtml(cpu, queue.counts))
   setHtml(byId('machine'), machineHtml(machine))
-  renderSessions()
   setHtml(byId('queue-summary'), queueSummary(queue))
   setHtml(byId('queue-error'), queueErrorHtml(queue))
   setHtml(byId('queue-list'), queueListHtml(queue))
@@ -114,38 +95,6 @@ function render({ cpu, machine, queue, performance, models, roles, bots }) {
   renderRoles(roles)
   renderBots(bots)
 }
-
-// `run` starts before anything is awaited: Orca opens a link only while the click that asked for it lasts.
-async function open(run) {
-  try {
-    const result = await run()
-    openError = result?.opened === false && result.reason !== 'cancelled' ? result.reason : null
-  } catch (error) {
-    openError = error.message
-  }
-  renderSessionsError()
-}
-
-byId('sessions-list').addEventListener('click', (event) => {
-  const row = event.target.closest('li')
-  if (!row) return
-  const url = event.target.closest('[data-url]')?.dataset.url
-  if (url) return open(() => window.orca.shell.openExternal(url))
-  if (row.hasAttribute('data-open')) open(() => window.orca.plugin.request('session.open', { id: row.dataset.key }))
-})
-
-byId('sessions-filters').addEventListener('click', (event) => {
-  const row = event.target.closest('li')
-  if (!row) return
-  filter = filter === row.dataset.key ? null : row.dataset.key
-  renderSessions()
-})
-
-// The sticky header of the sessions must not cover a row that the keyboard scrolls to.
-const sessionsHead = document.querySelector('.sessions-head')
-new ResizeObserver(() => {
-  byId('dashboard').style.scrollPaddingTop = `${sessionsHead.offsetHeight}px`
-}).observe(sessionsHead)
 
 // A storage that fails only means that the sections start as the page has them.
 async function keepFolds() {

@@ -17,17 +17,18 @@ const baseName = (file) => file.split(/[\\/]/).filter(Boolean).pop() ?? file
 
 const wordsOf = (command) => (command.match(/"[^"]*"|\S+/g) ?? []).map((word) => word.replace(/^"(.*)"$/, '$1'))
 
-const gatedWords = (command) => {
+export const gatedWords = (command) => {
   const words = wordsOf(command)
   const separator = words.indexOf('--')
   return separator < 0 ? [] : words.slice(separator + 1)
 }
 
-const isWindowsPath = (word) => /^[a-z]:[\\/]/i.test(word)
+// Only known Mac roots, because `/repos/o/r` of `gh api` and `/p:Name=x` of msbuild are not files.
+const isFullPath = (word) => /^([A-Za-z]:[\\/]|\/(Users|Volumes|opt|usr|bin|private)\/)/.test(word)
 
 // `node C:/a/b/run.cjs --repo .` reads as `node run.cjs --repo .`.
 export function commandLabel(command) {
-  const words = gatedWords(command).map((word) => (isWindowsPath(word) ? baseName(word) : word))
+  const words = gatedWords(command).map((word) => (isFullPath(word) ? baseName(word) : word))
   if (words.length === 0) return 'ak host gate'
   return [words[0].replace(/\.exe$/i, ''), ...words.slice(1)].join(' ')
 }
@@ -51,7 +52,7 @@ function descendantsOf(gate, rows) {
   return found
 }
 
-function isGate(row) {
+export function isGate(row) {
   const [, group, action] = wordsOf(row.command)
   return /^ak(\.exe)?$/i.test(row.name) && group === 'host' && action === 'gate'
 }

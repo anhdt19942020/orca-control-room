@@ -17,7 +17,9 @@ const driveHtml = ({ name, freeGb, low }) =>
 
 function diskHtml(disk) {
   if (!disk) return '<p class="hint">Chưa có số liệu ổ đĩa mới từ ak host watch.</p>'
-  return meterHtml('Ổ đĩa', disk.activePercent, `bận ${disk.activePercent}%`) + `<div class="drives">${disk.drives.map(driveHtml).join(' · ')}</div>`
+  const drives = `<div class="drives">${disk.drives.map(driveHtml).join(' · ')}</div>`
+  if (disk.activePercent !== null) return meterHtml('Ổ đĩa', disk.activePercent, `bận ${disk.activePercent}%`) + drives
+  return `<div class="meter"><span>Ổ đĩa</span>${drives}<b>${disk.latencyMs === null ? '' : `trễ ${oneDecimal(disk.latencyMs)} ms`}</b></div>`
 }
 
 const ADVICE = {

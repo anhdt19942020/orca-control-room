@@ -21,7 +21,7 @@ Every limit behind a label, a colour or a warning is in `src/thresholds.mjs`.
 
 ## Machine
 
-CPU and memory come from the operating system. Free memory is what programs can still get; on macOS that includes memory the system can take back, such as the file cache. Disk activity and free space come from the snapshot of `ak host watch`; without a snapshot from the last minute the panel says so.
+CPU and memory come from the operating system. Free memory is what programs can still get; on macOS that includes memory the system can take back, such as the file cache. Disk activity and free space come from the snapshot of `ak host watch`; without a snapshot from the last minute the panel says so. macOS does not tell how busy a disk is, so there the panel shows free space and latency.
 
 The chart runs 3 seconds behind, so that it can slide evenly. The figures above it are current. With reduced motion set in Windows, the chart moves once per second.
 

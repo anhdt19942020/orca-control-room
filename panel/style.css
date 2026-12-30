@@ -65,6 +65,7 @@ header span { color: var(--muted); font-size: 11px; }
 .tight { --level: var(--attention); }
 .full { --level: var(--bad); }
 .drives { display: flex; flex-wrap: wrap; gap: 0 4px; padding-left: 48px; color: var(--muted); }
+.meter .drives { padding-left: 0; }
 .drives .low { color: var(--attention); font-weight: 600; }
 .hint { color: var(--muted); }
 .advice { color: var(--muted); }

@@ -93,6 +93,13 @@ test('memory and disk show numbers, and a nearly full drive says so in words', (
   assert.match(machineHtml({ memory: { usedPercent: 50, freeGb: 1 }, disk: null }), /Chưa có số liệu ổ đĩa mới/)
 })
 
+test('a disk without a busy percentage shows free space and latency, and no bar', () => {
+  const shown = (latencyMs) => machineHtml({ memory: { usedPercent: 50, freeGb: 1 }, disk: { activePercent: null, latencyMs, drives: [{ name: 'Data', freeGb: 158.7, low: false }] } })
+  assert.match(shown(0.1), /Data còn 159 GB.*trễ 0,1 ms/)
+  assert.doesNotMatch(shown(0.1), /bận|aria-label="Ổ đĩa"/)
+  assert.doesNotMatch(shown(null), /trễ/)
+})
+
 test('one advice line says what the load allows', () => {
   const advised = (advice) => machineHtml({ memory: { usedPercent: 50, freeGb: 8 }, disk: null, advice })
   assert.match(advised({ level: 'hold', reasons: ['CPU cao kéo dài', '<RAM>'], cpuMean: 91 }), /advice hold">⚠ Hạn chế mở thêm · CPU cao kéo dài, &lt;RAM&gt;</)

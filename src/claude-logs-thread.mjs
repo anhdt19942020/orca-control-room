@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { parentPort } from 'node:worker_threads'
 import { createModelUsage } from './model-usage.mjs'
+import { defaultOrcaDataDir } from './orca-data-dir.mjs'
 import { repeat } from './repeat.mjs'
 import { createSessionActivity } from './session-activity.mjs'
 
@@ -18,7 +19,7 @@ parentPort.on('message', (message) => { ids = message.ids })
 
 const activity = createSessionActivity({
   root,
-  databaseFile: path.join(process.env.APPDATA ?? '', 'orca', 'agent-session-domain.db'),
+  databaseFile: path.join(defaultOrcaDataDir(), 'agent-session-domain.db'),
   settingsFile: path.join(claudeDir, 'settings.json')
 })
 

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createQueue, list, requireValue } from './orca-agents.mjs'
+import { defaultOrcaDataDir } from './orca-data-dir.mjs'
 
 const textOrNull = (value) => (typeof value === 'string' ? value : null)
 
@@ -35,7 +36,7 @@ function checkedInput({ bots, agent, model, effort } = {}) {
 
 export function createBotModels({
   orcaAgents,
-  orcaDataDir = path.join(process.env.APPDATA ?? '', 'orca'),
+  orcaDataDir = defaultOrcaDataDir(),
   readLaunches = readBotLaunches
 }) {
   const oneAtATime = createQueue()

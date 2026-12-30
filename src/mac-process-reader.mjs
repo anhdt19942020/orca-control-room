@@ -5,14 +5,16 @@ import { promisify } from 'node:util'
 import { gatedWords, isGate } from './host-queue.mjs'
 
 const run = promisify(execFile)
-// Without UTF-8, ps and lsof escape every accented letter; the C time format keeps the start time readable by Date.parse.
+// Without UTF-8, ps and lsof escape every accented letter. Start times are read in UTC, so a clock change cannot
+// make a command look older than its gate.
 const OPTIONS = {
-  env: { LC_CTYPE: 'en_US.UTF-8', LC_TIME: 'C', ...(process.env.TZ && { TZ: process.env.TZ }) },
+  env: { LC_CTYPE: 'en_US.UTF-8', LC_TIME: 'C', TZ: 'UTC' },
   timeout: 20000,
   maxBuffer: 64 * 1024 * 1024
 }
 
-// A waiting gate measures the machine with these. They are not the command that it was asked to run.
+// A waiting gate measures the machine with these. They are not the command that it was asked to run. The list follows
+// `ak`: a tool that is missing here makes a waiting gate show as running.
 const MEASURING_TOOLS = ['/usr/sbin/iostat', '/usr/sbin/ioreg', '/usr/bin/vm_stat', '/bin/ps']
 
 const ROW = /^\s*(\d+)\s+(\d+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]{8}\s+\d{4})\s+(.*?)\s*$/
@@ -20,14 +22,15 @@ const ROW = /^\s*(\d+)\s+(\d+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]{8}\s+\d{4})\s+(.*?
 function rowFrom(line) {
   const [, pid, parent, startedAt, command] = line.match(ROW) ?? []
   if (!command) return null
-  return { pid: Number(pid), parent: Number(parent), name: path.basename(command.split(' ')[0]), command, folder: null, startedAt: Date.parse(startedAt) }
+  return { pid: Number(pid), parent: Number(parent), name: path.basename(command.split(' ')[0]), command, startedAt: Date.parse(`${startedAt} UTC`) }
 }
 
 function belongsToTheGateItself(row, gate) {
   // Between fork and exec a child still shows the command line of its gate; a child that has ended shows its name in brackets.
   if (row.command === gate.command || /^(\(.*\)|<defunct>)$/.test(row.command)) return true
-  const tool = MEASURING_TOOLS.find((file) => row.command.split(' ')[0] === file)
-  return tool !== undefined && path.basename(gatedWords(gate.command)[0] ?? '') !== path.basename(tool)
+  // A gate can be asked to run such a tool itself; then it is the command.
+  const [asked = ''] = gatedWords(gate.command)
+  return MEASURING_TOOLS.includes(row.command.split(' ')[0]) && path.basename(asked) !== row.name
 }
 
 // `ps` text → rows, without what a gate starts for its own use.
@@ -67,6 +70,6 @@ export async function readMacProcesses() {
   return {
     processes: lines(table.stdout),
     threads: lines(threads.stdout),
-    rows: rows.map((row) => (folders.has(row.pid) ? { ...row, folder: folders.get(row.pid) } : row))
+    rows: rows.map((row) => ({ ...row, folder: folders.get(row.pid) }))
   }
 }

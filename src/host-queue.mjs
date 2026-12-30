@@ -23,8 +23,8 @@ export const gatedWords = (command) => {
   return separator < 0 ? [] : words.slice(separator + 1)
 }
 
-// `/c` alone is an option of cmd.exe, so a Mac path needs a second part.
-const isFullPath = (word) => /^([a-z]:[\\/]|\/[^/]+\/)/i.test(word)
+// Only known Mac roots, because `/repos/o/r` of `gh api` and `/p:Name=x` of msbuild are not files.
+const isFullPath = (word) => /^([A-Za-z]:[\\/]|\/(Users|Volumes|opt|usr|bin|private)\/)/.test(word)
 
 // `node C:/a/b/run.cjs --repo .` reads as `node run.cjs --repo .`.
 export function commandLabel(command) {

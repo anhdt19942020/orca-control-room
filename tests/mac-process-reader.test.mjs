@@ -12,12 +12,12 @@ test('a gate runs once its command has started', () => {
   assert.deepEqual(others, [])
   assert.equal(job.state, 'running')
   assert.equal(job.label, 'sleep 6')
-  assert.equal(job.since, new Date(2026, 11, 30, 17, 2, 13).getTime())
+  assert.equal(job.since, Date.UTC(2026, 11, 30, 17, 2, 13))
 })
 
 // The command lines were captured under a gate that was waiting.
 test('a gate that only measures the machine still waits', () => {
-  for (const command of ['/usr/sbin/iostat -d -C -c 4 -w 1', '/bin/ps -axww -o pid=,ppid=,ucomm=,args=', '(ioreg)']) {
+  for (const command of ['/usr/sbin/iostat -d -C -c 4 -w 1', '/bin/ps -axww -o pid=,ppid=,ucomm=,args=', '/usr/bin/vm_stat', '(ioreg)', '<defunct>']) {
     assert.deepEqual(stateWith(GATE, child(command)), ['waiting'], command)
   }
 })
@@ -31,7 +31,9 @@ test('a gate that was asked to run a measuring tool runs it', () => {
 })
 
 test('a shell that only mentions a gate is not one', () => {
-  assert.deepEqual(stateWith('5 1 Sat Jan  2 08:02:12 2027     /bin/zsh -c ak host gate -- sleep 6'), [])
+  const rows = rowsFrom('    5     1 Sat Jan  2 08:02:12 2027     /bin/zsh -c ak host gate -- sleep 6')
+  assert.equal(rows[0].startedAt, Date.UTC(2027, 0, 2, 8, 2, 12))
+  assert.deepEqual(jobsFrom(rows), [])
 })
 
 test('folders are read per process, spaces and accents included', () => {

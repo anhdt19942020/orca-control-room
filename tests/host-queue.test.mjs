@@ -47,9 +47,11 @@ test('the label drops gate options and keeps a second -- of the command itself',
   assert.equal(commandLabel('ak host gate --help'), 'ak host gate')
 })
 
-test('the label shortens full Mac paths and keeps an option such as /c', () => {
+test('the label shortens full Mac paths and keeps words that only look like one', () => {
   assert.equal(commandLabel('ak host gate -- /opt/homebrew/bin/node /Users/an/run.cjs --repo .'), 'node run.cjs --repo .')
   assert.equal(commandLabel('ak host gate -- cmd /c dir'), 'cmd /c dir')
+  assert.equal(commandLabel('ak host gate -- gh api /repos/o/r/pulls'), 'gh api /repos/o/r/pulls')
+  assert.equal(commandLabel('ak host gate -- msbuild /p:OutDir=C:/out/ app.sln'), 'msbuild /p:OutDir=C:/out/ app.sln')
 })
 
 test('real percent is the last finished test file', () => {

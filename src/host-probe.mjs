@@ -78,5 +78,5 @@ export function createProbe({ start = startPowershell, timeoutMs = ANSWER_TIMEOU
   return { read, stop }
 }
 
-// macOS answers with two short commands, so there no process has to stay open.
+// macOS answers with short commands, so there no process has to stay open.
 export const createProcessReader = () => (process.platform === 'darwin' ? { read: readMacProcesses, stop: () => {} } : createProbe())

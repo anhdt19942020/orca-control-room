@@ -29,6 +29,7 @@ test('loading and failure each say so', () => {
   assert.match(performanceHtml(performance({ ready: false })), /Đang đọc sổ nghiệm thu…/)
   assert.match(performanceHtml(performance({ ready: false, error: '<x>' })), /Không đọc được: &lt;x&gt;/)
   assert.equal(performanceSummary(performance({ ready: false })), '')
+  assert.equal(performanceSummary(performance({ ready: false, error: '<x>' })), 'không đọc được')
 })
 
 test('tasks that do not tell about help are named at the autonomy figure only', () => {

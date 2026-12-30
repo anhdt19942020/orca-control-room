@@ -33,8 +33,9 @@ const statsOf = ({ completed, firstTry, mean, questions, tokens, autonomy }) => 
   ]
 ]
 
-export function performanceSummary({ ready, completed, tokens }) {
-  if (!ready) return ''
+export function performanceSummary({ ready, error, completed, tokens }) {
+  // The section starts closed, so its heading has to tell about a failure.
+  if (!ready) return error ? 'không đọc được' : ''
   const tasks = completed > 0 ? `${completed} task` : completed === 0 && 'chưa có task'
   return [tasks, tokens && `${tokensText(tokens.total)} token`].filter(Boolean).join(' · ')
 }

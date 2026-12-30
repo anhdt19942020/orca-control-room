@@ -5,7 +5,6 @@ An Orca sidebar panel for the working information of one machine. For Windows an
 It has two tabs. **Dashboard** shows what the machine and the agents do:
 
 - **Máy** (machine): CPU load with a chart of 59 seconds, memory, disk activity and free space, and one line of advice about starting more agents.
-- **Phiên làm việc** (sessions): what needs you first, then what went wrong, what looks risky, and what is being worked on.
 - **Hàng chờ máy** (host queue): every command started through `ak host gate`, running or waiting.
 - **Hiệu suất 24 giờ qua** (performance): accepted tasks, time, questions to you, and tokens.
 - **Model Claude 24 giờ qua**: the share of each Claude model.
@@ -21,34 +20,11 @@ Every limit behind a label, a colour or a warning is in `src/thresholds.mjs`.
 
 ## Machine
 
-CPU and memory come from the operating system. Free memory is what programs can still get; on macOS that includes memory the system can take back, such as the file cache. Disk activity and free space come from the snapshot of `ak host watch`; without a snapshot from the last minute the panel says so.
+CPU and memory come from the operating system. Free memory is what programs can still get; on macOS that includes memory the system can take back, such as the file cache. Disk activity and free space come from the snapshot of `ak host watch`; without a snapshot from the last minute the panel says so. macOS does not tell how busy a disk is, so there the panel shows free space and latency.
 
 The chart runs 3 seconds behind, so that it can slide evenly. The figures above it are current. With reduced motion set in Windows, the chart moves once per second.
 
 The advice needs about a minute of samples. It says to hold back when the CPU was at 85% or more on average for a minute, or when less than 15% of the memory was free for a whole minute. It clears after a minute below 75% CPU and above 20% free memory. It names no number of agents, because the cost of one agent is not measured.
-
-## Sessions
-
-Each session is in one group. The groups, in this order: needs you (longest wait first), failed (the session, or the checks of its pull request, merged ones included), warning, waiting for your review, at work, interrupted or connection lost, done. Press a group in the header to see only that group.
-
-| Shown | Source |
-|---|---|
-| State, waiting time, pull request and its checks | `orca worktree ps`, every 5 seconds |
-| Which Claude log belongs to a session, and whether the session is alive | Orca's own session database, opened read-only |
-| Question, current step, test counts, context, lines written, repeated errors | the Claude log of the session, new lines only |
-
-Details worth knowing:
-
-- **Context** is the size of the last request plus its answer, against the point where Claude Code compacts by itself. With `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=60` and a window of 1,000,000 tokens that point is 588,000. The tooltip has all the numbers.
-- **Lines and files** are what the session wrote with its edit tools, its subagents included. Changes made by shell commands are not in it. When Claude Code continues a session in a new log, the counts start again there.
-- **Possibly stuck** needs a session that is at work and alive, with no thinking, no running command and no progress for 5 minutes.
-- **Same error** needs 3 attempts in a row of the same operation with the same error. Only the lines that name an error are compared; times, ids and line numbers in them are ignored. A subagent counts while it is at work.
-- **Same file** needs two active sessions that wrote one real path within 30 minutes. Equal names in two worktrees do not count.
-- Only Claude sessions have a log that this plugin can read. Other agents show their state, and nothing in place of what is unknown.
-
-A click opens the workspace of the session, or its terminal when it runs in one. Orca gives plugins no way to select one chat in a workspace with several.
-
-The database and the log format are internal to Orca and Claude Code. When an update changes them, the details disappear and the states stay.
 
 ## Performance
 
@@ -114,7 +90,7 @@ Limits:
 orca plugin install anhdt19942020/orca-control-room
 ```
 
-Orca lists the access and prints the command that approves it. The plugin runs as a trusted worker because these sources need full access to the machine. It reads the process list, the Orca sessions and the Claude session logs, changes the worker role config only when you press "Lưu", and changes the default agent, model and effort of a bot only when you press "Áp dụng". The permission to change workspaces is used only to open the session that you click. It makes no network connections, and answers or stops no agent. It stores only run times, under a hash of the project and command, which sections are collapsed and which tab is open; prompts and logs are never written anywhere.
+Orca lists the access and prints the command that approves it. The plugin runs as a trusted worker because these sources need full access to the machine. It reads the process list, the workspaces that Orca lists and the Claude session logs, changes the worker role config only when you press "Lưu", and changes the default agent, model and effort of a bot only when you press "Áp dụng". It makes no network connections, and answers or stops no agent. It stores only run times, under a hash of the project and command, which sections are collapsed and which tab is open; prompts and logs are never written anywhere.
 
 ## Add a section
 

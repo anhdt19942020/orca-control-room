@@ -4,10 +4,22 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { createWorkerRoles, findCli, runNode } from '../src/worker-roles.mjs'
+import { createWorkerRoles, findCli, nodeProgram, runNode } from '../src/worker-roles.mjs'
 
 const cli = findCli()
 const needsCli = { skip: cli ? false : 'the man-dispatch CLI is not installed on this machine' }
+
+test('inside the Bun program of a Mac app, scripts run with the main program of that app', async (t) => {
+  const contents = await mkdtemp(path.join(os.tmpdir(), 'orca-app-'))
+  t.after(() => rm(contents, { recursive: true, force: true }))
+  const runtime = path.join(contents, 'Resources', 'runtime', 'bun-aot', 'orca-runtime')
+  assert.equal(nodeProgram(runtime), runtime)
+  const app = path.join(contents, 'MacOS', 'Orca')
+  await mkdir(path.dirname(app))
+  await writeFile(app, '')
+  assert.equal(nodeProgram(runtime), app)
+  assert.equal(nodeProgram(process.execPath), process.execPath)
+})
 
 const role = (agent, fallback, models, write = 'owned-files', git = 'none') => ({
   agent, fallback, models, effort: { min: 'medium', max: 'high' }, permissions: { write, git, network: 'none' }

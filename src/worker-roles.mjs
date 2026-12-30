@@ -38,8 +38,14 @@ export function findCli() {
   return files.find((file) => existsSync(file)) ?? null
 }
 
-// The plugin runs inside Orca's own program, which acts as Node only when told to.
-export const runNode = (args) => run(process.execPath, args, { ...process.env, ELECTRON_RUN_AS_NODE: '1' })
+// The plugin runs inside Orca's own program, which acts as Node only when told to. On macOS Orca runs plugins in a
+// separate Bun program that starts no scripts, so there the main program of the app is used.
+export function nodeProgram(runtime = process.execPath) {
+  const app = path.join(path.dirname(runtime), '..', '..', '..', 'MacOS', 'Orca')
+  return path.basename(runtime) === 'orca-runtime' && existsSync(app) ? app : runtime
+}
+
+export const runNode = (args) => run(nodeProgram(), args, { ...process.env, ELECTRON_RUN_AS_NODE: '1' })
 
 const entryOf = (object, key) => (object && Object.hasOwn(object, key) ? object[key] : null)
 const declaredModel = (config, agent, model) => list(entryOf(config?.agents, agent)?.models).find((one) => one?.id === model) ?? null

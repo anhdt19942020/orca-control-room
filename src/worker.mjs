@@ -2,6 +2,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { readAcceptance } from './acceptance-ledger.mjs'
+import { availableBytes } from './available-memory.mjs'
 import { createBotModels } from './bot-models.mjs'
 import { cpuLoad } from './cpu.mjs'
 import { placeOf } from './git-place.mjs'
@@ -45,7 +46,7 @@ function startCpu() {
     // Samples from the future are left over from before the clock was set back.
     const chart = [...latest.chart.filter((sample) => sample.at < at && at - sample.at <= CHART_KEPT_MS), { at, value: load.total }]
     latest = { load, chart, cores: after.length }
-    advice.add({ at, cpuPercent: load.total, memoryFreePercent: (os.freemem() / os.totalmem()) * 100 })
+    advice.add({ at, cpuPercent: load.total, memoryFreePercent: (availableBytes() / os.totalmem()) * 100 })
   }, CPU_EVERY_MS)
   return { view: () => latest, adviceView: advice.view, stop: () => clearInterval(timer) }
 }
@@ -66,7 +67,7 @@ function startQueueAndMachine(storage) {
   const stopRounds = repeat(tracker.refresh, QUEUE_EVERY_MS)
   return {
     queueView: () => tracker.view(Date.now()),
-    machineView: () => machineView({ totalBytes: os.totalmem(), freeBytes: os.freemem(), snapshot, now: Date.now() }),
+    machineView: () => machineView({ totalBytes: os.totalmem(), freeBytes: availableBytes(), snapshot, now: Date.now() }),
     stop: () => {
       stopRounds()
       probe.stop()
